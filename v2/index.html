@@ -503,22 +503,22 @@
   .v2 .tl.vclock .dials svg { width: auto; max-width: 100%; height: 100%; aspect-ratio: 1; }
   .v2 .stats { flex: none; }
 
-  .v2 .hero { padding: 12px 18px 14px; grid-template-columns: 1.25fr 1fr; }
+  .v2 .hero { padding: 10px 18px 12px; grid-template-columns: 1.25fr 1fr; }
   .v2 .hero.hasLR { grid-template-columns: 1.3fr 1fr; }
-  .v2 .since, .v2 .nextT, .v2 .since.long { height: clamp(40px, 10vh, 84px); font-size: clamp(40px, 10vh, 84px); }
-  .v2 .since.long { font-size: clamp(36px, 8.6vh, 72px); }
+  .v2 .since, .v2 .nextT, .v2 .since.long { height: clamp(40px, 8.6vh, 76px); font-size: clamp(40px, 8.6vh, 76px); }
+  .v2 .since.long { font-size: clamp(36px, 7.6vh, 66px); }
   .v2 .nextBlk { border-left: 1px solid var(--line); padding-left: 18px; }
   .v2 .nextLbl { background: none; margin-left: -6px; padding: 0 6px; color: var(--accent); font-size: 13.5px; }
   .v2 .nextLbl .chev { font-size: 19px; line-height: 0; margin-left: 1px; }
   .v2 .nextLbl.once { background: var(--accent); color: #fff; }
-  .v2 .memo { flex: none; height: 52px; margin: 0; }
-  .v2 .memo.n1 { font-size: 30px; }
+  .v2 .memo { flex: none; height: 44px; margin: 0; }
+  .v2 .memo.n1 { font-size: 26px; }
   .v2 .memo.n2 { font-size: 18px; }
   .v2 .secLbl { font-size: 13px; font-weight: 700; color: var(--ink); margin: 2px 2px -2px; }
   .v2 .secLbl span { font-weight: 500; color: var(--sub); margin-left: 10px; font-size: 12px; }
 
-  .v2 .r1 { flex: none; display: grid; grid-template-columns: 1.75fr 1fr; gap: 10px; height: clamp(96px, 15vh, 124px); }
-  .v2 .r2 { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; height: clamp(66px, 10.5vh, 88px); }
+  .v2 .r1 { flex: none; display: grid; grid-template-columns: 1.75fr 1fr; gap: 10px; height: clamp(92px, 13.6vh, 120px); }
+  .v2 .r2 { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; height: clamp(62px, 9.6vh, 84px); }
   .v2 .rec { background: var(--btn); color: var(--btnInk); border-radius: 18px; box-shadow: var(--shadow); padding: 8px 14px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; border: 3px solid transparent; text-align: left; min-width: 0; }
   .v2 button.rec:active, .v2 .side:active, .v2 .chip2:active { transform: scale(.96); opacity: .8; }
   .v2 .rec .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; flex: none; }
@@ -549,7 +549,8 @@
   .v2 .chip2 { background: var(--btn); color: var(--btnInk); box-shadow: var(--shadow); border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; }
   .v2 .chip2 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
   .v2 .recentcard { padding: 8px 14px 4px; }
-  .v2 .rhead button { color: var(--accent); }
+  .v2 .rhead button { color: var(--accent); padding: 4px 10px; }
+  .v2 .recentcard .list .t, .v2 .recentcard .list .n { padding: 7px 0; }
 
   /* 下のタブ */
   .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; height: calc(64px + env(safe-area-inset-bottom)); padding: 0 max(16px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 2px; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(20,24,40,.05); }
@@ -599,7 +600,7 @@
 <meta name="robots" content="noindex">
 </head>
 <body>
-''
+
 <script>(function () { var h = new Date().getHours(); if (h >= 20 || h < 7) document.body.classList.add('night'); })();</script>
 <div id="boot" aria-live="polite" aria-label="読み込み中">
   <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -765,7 +766,7 @@ function renderHero() {
   var next = nextFeedMs(), rem = next - now;
   $('nextT').textContent = hm(next);
   $('nextSub').textContent = (rem > 0 ? 'あと ' + durJa(rem) : durJa(-rem) + ' 過ぎています');
-  $('nextLbl').classList.toggle('once', !!S.nextOnce); $('nextLblTxt').textContent = S.nextOnce ? '次回授乳（今回だけ）' : S.bathShortActive ? '次回授乳（お風呂 −' + S.bathShortActive + '分）' : '次回授乳';
+  $('nextLbl').classList.toggle('once', !!S.nextOnce); $('nextLblTxt').textContent = S.nextOnce ? '次の授乳（今回だけ）' : S.bathShortActive ? '次の授乳（お風呂 −' + S.bathShortActive + '分）' : '次の授乳';
   // 予定から10分過ぎても授乳していなければ赤く点滅（毎秒つけ外しすると点滅が途切れるので、変わるときだけ切り替える）2026-11-14
   var late = rem <= -10 * 60000;
   hero.classList.toggle('alert', late); hero.classList.toggle('warn', !late && rem <= 10 * 60000);
