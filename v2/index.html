@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>PONログ</title>
+<style>
+  :root {
+    --bg: linear-gradient(160deg, #f5f7fb 0%, #e9edf6 100%); --card: rgba(255,255,255,.88); --ink: #15171c; --sub: #6a7080; --line: rgba(20,24,40,.09);
+    --grid3: rgba(20,24,40,.16); --grid1: rgba(20,24,40,.06); --lane: rgba(20,24,40,.045);
+    --feed: #1a46d0; --breast: #8ea6d0; --milk: #ffffff; --milkEdge: rgba(20,24,40,.28); --milkLine: #c9ced8; --pump: #8487d6; --spit: #9db8a0; --bath: #7fbfc4; --pee: #e6b66e; --poop: #a88566; --winS: #c4d9e6; --band: #e6e4ee;
+    --warn: #f59e0b; --alert: #ef4444; --ok: #22a06b; --accent: #2f7bff; --win: rgba(90,200,250,.30); --winLine: rgba(30,140,205,.75);
+    --btn: #ffffff; --btnInk: #15171c; --sheet: #ffffff; --chip: rgba(20,24,40,.06);
+    --shadow: 0 1px 1px rgba(20,24,40,.04), 0 10px 28px rgba(20,24,40,.07);
+    --clk: clamp(64px, 19.5vh, 176px);
+  }
+  body.night {
+    --bg: linear-gradient(160deg, #0d0706 0%, #120907 100%); --card: rgba(30,16,13,.92); --ink: #ffb9a5; --sub: #a96b5e; --line: rgba(255,150,120,.12);
+    --grid3: rgba(255,150,120,.20); --grid1: rgba(255,150,120,.07); --lane: rgba(255,150,120,.05);
+    --feed: #ff7a5c; --breast: #6f86c0; --milk: #eadcd3; --milkEdge: transparent; --milkLine: #eadcd3; --pump: #8a84c8; --spit: #93a585; --bath: #5f9a9e; --pee: #d3ab6f; --poop: #a88470; --winS: #3d4d5a; --band: #2a1c19;
+    --warn: #ffa050; --alert: #ff5040; --ok: #c98a68; --accent: #ff7a5c; --win: rgba(110,200,230,.20); --winLine: rgba(110,200,230,.60);
+    --btn: #231310; --btnInk: #ffb9a5; --sheet: #1e100d; --chip: rgba(255,150,120,.10);
+    --shadow: none;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100vh; color: var(--ink); background: var(--bg); background-attachment: fixed; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", sans-serif;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    transition: color .6s; -webkit-user-select: none; user-select: none;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+  svg { display: block; }
+  .wrap { display: grid; gap: 10px; grid-template-columns: 1fr; }
+  .colL, .colR { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+  .card { background: var(--card); border-radius: 22px; padding: 12px 16px; box-shadow: var(--shadow); border: 1px solid var(--line); transition: background .6s; }
+  .label { color: var(--sub); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+
+  /* 上段：時計は「前の授乳」の枠に少し乗せる */
+  .top { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 0 6px; margin-bottom: calc(var(--clk) * -0.4); pointer-events: none; }
+  .top > * { pointer-events: none; }
+  .top .clock { pointer-events: auto; }
+  .pill { z-index: 3; }
+  .pill::after { content: ''; position: absolute; inset: -10px -12px -12px -16px; }
+  .clock { font-size: var(--clk); font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .top-r { min-width: 0; flex: 0 1 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-bottom: calc(var(--clk) * 0.46); }
+  .date { text-align: right; line-height: 1.15; }
+  .date { white-space: nowrap; }
+  .date .dd { font-size: clamp(20px, 3.5vh, 28px); font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+  .wx { display: block; white-space: nowrap; margin-top: 1px; }
+  .wx b { font-weight: 700; }
+  .wx .hi { color: var(--warn); }
+  .wx .lo { color: var(--feed); }
+  .date .da { font-size: 14px; color: var(--sub); font-weight: 500; margin-top: 3px; }
+
+  /* 前の授乳から／次回授乳 */
+  .hero { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 6px 18px; padding-top: calc(var(--clk) * 0.4 + 10px); padding-bottom: 12px; }
+  .blk { min-width: 0; }
+  .blk .label { height: 28px; display: flex; align-items: center; margin-bottom: 6px; }
+  .nextLbl { display: inline-flex; align-items: center; gap: 5px; height: 28px; margin: 0 0 6px -10px; padding: 0 10px; border-radius: 14px; background: var(--chip); color: var(--sub); font-size: 13px; font-weight: 600; letter-spacing: .02em; transition: transform .12s, opacity .2s; }
+  .nextLbl:active { transform: scale(.96); opacity: .8; }
+  .nextLbl svg { width: 13px; height: 13px; flex: none; }
+  .nextLbl.once { background: var(--accent); color: #fff; }
+  .since { font-size: clamp(40px, 12vh, 108px); font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .since { white-space: nowrap; }
+  .since.long { font-size: clamp(36px, 10.5vh, 92px); }
+  /* 左右の数字の段を同じ高さにして、下の補足（13:31 母乳／あと◯分）の高さをそろえる */
+  .since, .nextT { height: clamp(40px, 12vh, 108px); display: flex; align-items: flex-end; }
+  .since.long { line-height: 1.12; }
+  .since small { font-size: .3em; font-weight: 600; letter-spacing: 0; margin: 0 5px 0 3px; color: var(--sub); }
+  .nextT { cursor: pointer; font-size: clamp(40px, 12vh, 108px); font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .nextSub, .sinceSub { font-size: 16px; font-weight: 600; color: var(--sub); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sinceSub b { color: var(--ink); font-weight: 600; }
+  .hero.warn .nextT, .hero.warn .nextSub { color: var(--warn); }
+  .hero.alert .nextT, .hero.alert .nextSub { color: var(--alert); }
+  .hero.alert .nextT { animation: statblink 1.2s ease-in-out infinite; }
+  .meta { grid-column: 1 / -1; font-size: 14.5px; color: var(--sub); display: flex; gap: 14px; flex-wrap: wrap; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  /* 前回の左右（2026-11-15）：数字の横に「左」「右」の丸。前回の側は塗り、反対側（次）はふちだけ。
+     入りきらないときは数字を小さくし（元の50%まで）、それでも無理なら丸の大きさを下げる（36pxまで）。丸は下の段へ落とさない（fitLR） */
+  .hero.hasLR { grid-template-columns: 1.3fr 1fr; }
+  .sinceRow { display: flex; align-items: flex-end; gap: 12px; min-width: 0; }
+  .subRow { display: flex; align-items: center; gap: 12px; margin-top: 8px; min-width: 0; }
+  .subRow .sinceSub { margin-top: 0; min-width: 0; }
+  .lr { display: flex; gap: 8px; flex: none; }
+  .lr[hidden] { display: none; }
+  .lrc { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .lrd { width: var(--lrd, clamp(46px, 8vh, 60px)); height: var(--lrd, clamp(46px, 8vh, 60px)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: min(clamp(23px, 4vh, 31px), calc(var(--lrd, 62px) * 0.5)); font-weight: 800; border: 3px solid var(--breast); color: var(--breast); transition: background .3s, color .3s; }
+  .lrc.last .lrd { background: var(--breast); color: var(--card); }
+  body.night .lrc.last .lrd { color: #1e100d; }
+  .lrt { font-size: clamp(14px, 2.5vh, 19px); font-weight: 800; color: var(--sub); line-height: 1; height: clamp(14px, 2.5vh, 19px); }
+  .hero .nextSub { margin-top: 8px; }
+  /* 丸の下の「前回」「次」の分だけ、下の段（18:57 母乳 左／あと◯分）を下げる */
+  .hero.hasLR .subRow, .hero.hasLR .nextSub { margin-top: clamp(10px, 2vh, 16px); }
+  .pill { position: absolute; top: 10px; right: 12px; height: 30px; padding: 0 14px; border-radius: 15px; background: var(--chip); font-size: 12.5px; font-weight: 600; color: var(--sub); }
+  .pill b { color: var(--ink); font-weight: 700; margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+  /* 今日の流れ */
+  .tl { padding-bottom: 10px; display: flex; flex-direction: column; min-height: 0; }
+  .tlhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 5px; font-size: 10px; letter-spacing: -.02em; color: var(--sub); min-width: 0; }
+  .legend span { white-space: nowrap; }
+  .tlhead > div:first-child { flex: none; white-space: nowrap; }
+  .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 2px; vertical-align: 0; }
+  .plot { flex: 1 1 auto; min-height: 120px; display: grid; grid-template-columns: 42px 1fr; grid-template-rows: 30px 1fr; column-gap: 4px; row-gap: 6px; margin-top: 6px; position: relative; }
+  .axis { position: relative; grid-column: 2; grid-row: 1; }
+  .tk { position: absolute; bottom: 4px; transform: translateX(-50%); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
+  .tk.major { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .tk.minor { font-size: 10px; font-weight: 500; color: var(--sub); opacity: .65; }
+  .tk.edge-l { transform: none; }
+  .tk.edge-r { transform: translateX(-100%); }
+  .lname { font-size: 12px; font-weight: 600; color: var(--sub); align-self: center; }
+  .lane { position: relative; border-radius: 10px; background-color: var(--lane); cursor: pointer;
+    background-image: linear-gradient(to right, var(--grid3) 1px, transparent 1px), linear-gradient(to right, var(--grid1) 1px, transparent 1px);
+    background-size: calc(100% / 8) 100%, calc(100% / 24) 100%; overflow: hidden; }
+  .seg { position: absolute; top: 0; bottom: 0; border-radius: 4px; min-width: 9px; z-index: 1; }
+  .pt { position: absolute; z-index: 2; top: 50%; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); }
+  .nowwrap { grid-column: 2; grid-row: 1 / 3; position: relative; pointer-events: none; }
+  .nextwin { position: absolute; top: 36px; bottom: 0; background: var(--win); border-radius: 7px; border: 1.5px dashed var(--winLine); box-sizing: border-box; }
+  .now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--alert); border-radius: 1px; }
+  .now::before { content: ''; position: absolute; top: -1px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--alert); }
+
+  .vsw { display: inline-flex; background: var(--chip); border-radius: 10px; padding: 2px; margin-left: 12px; }
+  .vsw button { padding: 4px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--sub); }
+  .vsw button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+  .dials { display: none; flex: 1 1 0; min-height: 0; margin-top: 6px; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 10px; }
+  .dials svg { width: 100%; height: 100%; cursor: pointer; overflow: visible; }
+  .tl.vclock .plot { display: none; }
+  .tl.vclock .dials { display: grid; }
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding: 10px 12px; }
+  .stat { text-align: center; min-width: 0; }
+  .stat.alert .v, .stat.alert .k { color: var(--alert); animation: statblink 1.2s ease-in-out infinite; }
+  @keyframes statblink { 50% { opacity: .25; } }
+  .stat .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; height: 26px; line-height: 26px; white-space: nowrap; }
+  .stat .k { font-size: 11px; color: var(--sub); margin-top: 3px; font-weight: 500; line-height: 1.25; min-height: 14px; }
+
+  /* ボタン */
+  .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .b { min-height: clamp(72px, 14vh, 118px); border-radius: 20px; background: var(--btn); color: var(--btnInk); font-size: 20px; font-weight: 650; line-height: 1.25; padding: 8px 8px; border: 1px solid var(--line); box-shadow: var(--shadow); transition: transform .12s, opacity .2s; display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+  .b:active { transform: scale(.96); opacity: .8; }
+  .b .sw { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .b.low { min-height: clamp(52px, 8.5vh, 72px); font-size: 17px; grid-column: span 2; color: var(--sub); }
+  .b.low.one { grid-column: span 1; }
+  .b.low.bath { color: var(--btnInk); }
+  .b.low.ago { flex-direction: column; gap: 0; line-height: 1.15; }
+  .b.low.ago .agoK { font-size: 12px; font-weight: 600; color: var(--sub); }
+  .b.low.ago #agoV { font-size: 17px; font-weight: 700; color: var(--btnInk); font-variant-numeric: tabular-nums; }
+  .b.low.ago.on { background: var(--accent); border-color: var(--accent); }
+  .b.low.ago.on .agoK, .b.low.ago.on #agoV { color: #fff; }
+  .agoGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 4px; }
+  .agoGrid button { min-height: 70px; border-radius: 16px; background: var(--chip); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .agoGrid button.on { background: var(--accent); color: #fff; }
+  .agoGrid button.wide { grid-column: span 3; font-size: 19px; min-height: 60px; }
+  .memo { display: flex; flex-direction: column; justify-content: center; width: 100%; height: 96px; margin-bottom: 8px; padding: 4px 0; border-radius: 12px; background: #14151a; overflow: hidden; position: relative; font-family: 'DotGothic16', 'Hiragino Maru Gothic ProN', monospace; white-space: nowrap; text-align: left; }
+  .memo .mline { flex: 1; display: flex; align-items: center; overflow: hidden; min-height: 0; }
+  .memo .mline span { display: inline-block; padding-left: 100%; will-change: transform; animation: marquee var(--mdur, 14s) linear infinite; }
+  .memo.n1 { font-size: 54px; }
+  .memo.n2 { font-size: 30px; }
+  .memo.n2 .mline + .mline { border-top: 1px solid rgba(255,255,255,.08); }
+  .memo.empty { background: var(--chip); font-family: inherit; font-size: 14px; font-weight: 600; color: var(--sub); align-items: center; }
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+  .swatches { display: flex; gap: 10px; margin: 10px 0 4px; }
+  .swatches button { width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; background-clip: padding-box; }
+  .swatches button.on { border-color: var(--ink); }
+  .list .dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 10px; flex: none; vertical-align: -1px; }
+  .rhead { display: flex; justify-content: space-between; align-items: center; }
+  .rhead button { font-size: 12.5px; font-weight: 600; color: var(--sub); background: var(--chip); border-radius: 10px; padding: 5px 12px; }
+  .agoRow { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+  .agoRow .label { white-space: nowrap; font-size: 12.5px; margin-right: 2px; }
+  .chip { flex: 1; min-height: 38px; border-radius: 12px; background: var(--chip); font-size: 14px; font-weight: 600; color: var(--sub); padding: 8px 10px; }
+  .chip.on { background: var(--ink); color: var(--card); }
+  .chip { white-space: nowrap; }
+  .agoRow .label { min-width: 4.6em; }
+  .recentcard { display: flex; flex-direction: column; min-height: 0; }
+  .list { list-style: none; margin: 4px 0 0; padding: 0; }
+  .list li { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+  .list li:last-child { border-bottom: 0; }
+  .list li.daysep { display: block; border-bottom: 0; padding: 10px 0 4px; font-size: 12.5px; font-weight: 700; color: var(--sub); letter-spacing: .04em; }
+  .list li.daysep span { display: inline-block; background: var(--chip); border-radius: 8px; padding: 3px 10px; }
+  .list .t { width: 64px; text-align: left; font-variant-numeric: tabular-nums; color: var(--sub); font-size: 15.5px; font-weight: 600; padding: 9px 0; }
+  .list .n { flex: 1; text-align: left; font-size: 16px; font-weight: 600; padding: 9px 0; display: flex; justify-content: space-between; align-items: center; }
+  .list .n span.sub { color: var(--sub); font-weight: 500; font-size: 14px; }
+  .list .n svg { width: 14px; height: 14px; color: var(--sub); opacity: .6; }
+  .err { color: var(--alert); font-size: 12.5px; min-height: 0; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 220%); opacity: 0; pointer-events: none; background: rgba(21,23,28,.92); color: #fff; padding: 12px 20px; border-radius: 16px; font-size: 16.5px; font-weight: 600; transition: transform .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; z-index: 30; max-width: 90vw; text-align: center; }
+  body.night .toast { background: rgba(70,24,18,.96); color: #ffb9a5; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+  .toast.act { pointer-events: auto; display: flex; gap: 14px; align-items: center; padding: 10px 12px 10px 20px; }
+  .toast .ta { background: var(--accent); color: #fff; border-radius: 12px; padding: 9px 16px; font-size: 15.5px; font-weight: 700; }
+
+  /* シート */
+  .sheet { position: fixed; inset: 0; background: rgba(8,10,18,.38); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+  .sheet.show { display: flex; animation: fade .2s ease; }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes rise { from { transform: translateY(40px); opacity: .4 } to { transform: none; opacity: 1 } }
+  .panel.wide { max-width: 680px; }
+  .panel { background: var(--sheet); width: 100%; max-width: 560px; border-radius: 26px 26px 0 0; padding: 14px 18px max(16px, env(safe-area-inset-bottom)); animation: rise .28s cubic-bezier(.2,.9,.3,1); max-height: 92vh; overflow-y: auto; }
+  .ph { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .ph h3 { margin: 0; font-size: 18px; font-weight: 700; }
+  .ph .x { font-size: 15px; font-weight: 600; color: var(--accent); padding: 6px 4px; }
+  .acts { display: flex; gap: 8px; margin-top: 12px; }
+  /* 窓の中身が長くても、消す・保存などのボタンの段はいつも下に見えるように（2026-11-14） */
+  .panel > .acts:last-child { position: sticky; bottom: calc(-1 * max(16px, env(safe-area-inset-bottom))); z-index: 5; background: var(--sheet); margin: 12px -18px 0; padding: 10px 18px max(16px, env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--line); }
+  .acts .btn { flex: 1; min-height: 48px; border-radius: 14px; font-size: 16px; font-weight: 650; background: var(--chip); }
+  .acts .btn.pri { background: var(--accent); color: #fff; }
+  .acts .btn.dng { color: var(--alert); flex: .7; }
+  .acts .btn.dng.sure { background: var(--alert); color: #fff; flex: 1.4; font-size: 14px; }
+  #undoOk { background: var(--alert); color: #fff; flex: 1; }
+  .rowl { display: flex; justify-content: space-between; align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--line); font-size: 16px; }
+  .rowl .k { color: var(--sub); font-weight: 600; font-size: 14px; }
+  .rowl button.v { font-weight: 700; color: var(--accent); font-size: 17px; font-variant-numeric: tabular-nums; }
+  .segc { display: flex; background: var(--chip); border-radius: 12px; padding: 3px; gap: 2px; margin: 8px 0; }
+  .segc button { flex: 1; min-height: 40px; padding: 6px 10px; border-radius: 10px; font-size: 14.5px; font-weight: 600; color: var(--sub); }
+  .glg { display: flex; gap: 12px; font-size: 12px; font-weight: 600; color: var(--sub); }
+  .glg i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .segc.gr { margin: 0; flex: none; }
+  .segc.gr button { min-height: 32px !important; font-size: 13px !important; padding: 4px 12px; white-space: nowrap; flex: none; }
+  .segc button.on { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .stepper { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
+  .stepper .val { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 120px; text-align: center; }
+  .stepper .val small { font-size: 15px; color: var(--sub); font-weight: 600; margin-left: 4px; }
+  .stepper button { width: 56px; height: 56px; border-radius: 28px; background: var(--chip); font-size: 28px; font-weight: 500; line-height: 1; }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
+  .quick button { flex: 1; min-width: 56px; min-height: 38px; padding: 6px 10px; border-radius: 10px; background: var(--chip); font-size: 14px; font-weight: 600; }
+  .noteIn { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); margin: 8px 0; -webkit-user-select: text; user-select: text; }
+  .wheels { display: flex; gap: 6px; justify-content: center; align-items: center; position: relative; isolation: isolate; }
+  .wheel { position: relative; height: 220px; width: 110px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); }
+  .wheel::-webkit-scrollbar { display: none; }
+  .wheel .pad { height: 88px; }
+  .wheel .it { height: 44px; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .wc { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .wl { font-size: 17px; font-weight: 700; color: var(--sub); height: 26px; }
+  .wheel.big { height: 270px; width: 170px; }
+  .wheel.big .pad { height: 109px; }
+  .wheel.big .it { height: 52px; font-size: 30px; }
+  .bandc { position: absolute; left: 6px; right: 6px; top: 135px; height: 52px; border-radius: 14px; background: var(--chip); z-index: -1; }
+  .panel.wide .acts .btn { min-height: 58px; font-size: 18px; }
+  .panel.wide .segc button { min-height: 46px; font-size: 16px; }
+  .band { position: absolute; left: 6px; right: 6px; top: 88px; height: 44px; border-radius: 12px; background: var(--chip); pointer-events: none; z-index: -1; }
+  .wheel.huge { height: 330px; width: 230px; }
+  .wheel.huge .pad { height: 135px; }
+  .wheel.huge .it { height: 60px; font-size: 40px; font-weight: 700; }
+  .band.huge { top: 135px; height: 60px; border-radius: 16px; }
+  .wheel.ivw { height: 300px; width: 300px; }
+  .wheel.ivw .pad { height: 120px; }
+  .wheel.ivw .it { height: 60px; font-size: 32px; font-weight: 700; }
+  .wheel.ivw .it small { font-size: 20px; font-weight: 600; color: var(--sub); margin-left: 4px; }
+  .band.ivw { top: 120px; height: 60px; border-radius: 16px; }
+  .wheels .colon { font-size: 26px; font-weight: 700; padding-bottom: 2px; }
+  .daystep { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 2px; font-weight: 600; font-size: 15px; }
+  .daystep button { width: 40px; height: 36px; border-radius: 10px; background: var(--chip); font-size: 18px; }
+  .vlist { list-style: none; margin: 0; padding: 0; }
+  .vlist li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+  .vlist li:last-child { border-bottom: 0; }
+  .vlist .p { font-size: 17px; font-weight: 650; }
+  .vlist .d { font-size: 13px; color: var(--sub); text-align: right; }
+  .note2 { font-size: 13px; color: var(--sub); line-height: 1.6; margin: 10px 2px 0; }
+  .pick svg { width: 14px; height: 14px; color: var(--sub); flex: none; }
+  .pick .sv { margin-left: auto; margin-right: 10px; color: var(--sub); font-weight: 500; font-size: 15px; }
+  .pick button { display: flex; align-items: center; width: 100%; justify-content: space-between; padding: 14px 4px; border-bottom: 1px solid var(--line); font-size: 17px; font-weight: 600; text-align: left; }
+
+
+  /* 押しやすさ（iPad mini向け。2026-11-14） */
+  .b { font-size: clamp(17px, 1.9vw, 23px); padding: 8px 2px; white-space: nowrap; gap: 5px; }
+  .b.low { font-size: clamp(16px, 1.65vw, 20px); }
+  .b.low.ago { background: color-mix(in srgb, var(--accent) 13%, var(--btn)); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+  .b.low.ago .agoK { font-size: 13px; }
+  .b.low.ago #agoV { font-size: clamp(17px, 1.75vw, 21px); }
+  /* お風呂は温泉マーク（案A）。色の丸の代わりに、同じ色で形を抜く（2026-11-14） */
+  [style*="background:var(--bath)"] { -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 12.5a8 6.5 0 0 0 16 0' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/><path d='M7.5 10.5c-1.6-1.8 1.6-3 0-5.2M12 10.5c-1.6-1.8 1.6-3 0-5.2M16.5 10.5c-1.6-1.8 1.6-3 0-5.2' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round'/></svg>") center/contain no-repeat; mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 12.5a8 6.5 0 0 0 16 0' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/><path d='M7.5 10.5c-1.6-1.8 1.6-3 0-5.2M12 10.5c-1.6-1.8 1.6-3 0-5.2M16.5 10.5c-1.6-1.8 1.6-3 0-5.2' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round'/></svg>") center/contain no-repeat; border-radius: 0 !important; box-shadow: none !important; }
+  .b .sw[style*="background:var(--bath)"] { width: 17px; height: 17px; }
+  .legend i[style*="background:var(--bath)"] { width: 10px; height: 10px; vertical-align: -1px; }
+  .list .dot[style*="background:var(--bath)"] { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; }
+  .pt[style*="background:var(--bath)"] { width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+  .alrow { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .alrow.off .alw, .alrow.off .alst, .alrow.off .alld { opacity: .4; }
+  .alrow button { min-height: 46px; border-radius: 12px; background: var(--chip); font-size: 15px; font-weight: 650; padding: 0 12px; }
+  .alrow .alon { min-width: 64px; }
+  .alrow .alon.on, .alrow .alld.on { background: var(--accent); color: #fff; }
+  .alrow .alst { width: 46px; font-size: 22px; padding: 0; }
+  .alrow .alw { flex: 1; min-width: 0; }
+  .alrow .aln { font-size: 12.5px; color: var(--sub); font-weight: 600; }
+  .alrow .alt { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .alrow .alw { flex: 1; min-width: 0; text-align: left; background: none; padding: 4px 0; min-height: 46px; display: flex; flex-direction: column; justify-content: center; }
+  .alrow .alw .alc { color: var(--accent); font-size: 14px; }
+  .alrow .alw .alt { display: block; }
+  .alrow .alw .aln { display: block; margin-top: 2px; font-size: 12.5px; color: var(--sub); font-weight: 600; white-space: normal; }
+  .alrow .alx { width: 40px; padding: 0; font-size: 22px; color: var(--sub); background: none; }
+  .alarmBar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; padding: 12px 20px; border-radius: 18px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; }
+  .alarmBar[hidden] { display: none; }
+  .alrow { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
+  .alrow .alr1, .alrow .alr2 { display: flex; align-items: center; gap: 8px; }
+  .alrow .alr2 .alvL { font-size: 13px; font-weight: 700; color: var(--sub); flex: none; }
+  .alrow .alr2 .alv { flex: 1; min-width: 0; accent-color: var(--accent); height: 28px; }
+  .alrow .alr2 .alvV { width: 58px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; flex: none; }
+  .alrow .alr2 .alts { flex: none; }
+  .alrow.off .alw, .alrow.off .alr2 { opacity: .4; }
+  /* 上のボタンはアイコンだけで大きく（2026-11-14）。高さが増えた分は上下の余白で吸収して、時計の位置は動かさない */
+  /* 上のボタンは、日付のすぐ横（右の列のいちばん上、引き継ぎメモの左）に大きく並べる（2026-11-14） */
+  .memorow { display: flex; align-items: stretch; gap: 8px; margin-bottom: 8px; }
+  .top { padding-top: calc(var(--clk) * 0.18); }
+  /* 幅が足りるときは、上のボタンを時計と日付の間に置く（足りないときは右の列のいちばん上）。2026-11-14 */
+  .top-r { flex-direction: row; align-items: center; gap: 16px; }
+  .memorow .memo { flex: 1; min-width: 0; margin-bottom: 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* 記録ボタンの背景に、うすい透かしのアイコン（2026-11-14） */
+  .btns .b:not(.low) { position: relative; overflow: hidden; }
+  .btns .b:not(.low)::after { content: ''; position: absolute; inset: 6px 8px; background: currentColor; opacity: .075; pointer-events: none; -webkit-mask: var(--wm) center/contain no-repeat; mask: var(--wm) center/contain no-repeat; }
+  .btns .b[data-open="breast"] { --wm: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6c0 7 2.6 11.5 6.5 11.5 2.8 0 4.6-2.2 5.3-5.5'/><circle cx='12.5' cy='19.5' r='1.1' fill='%23000' stroke='none'/></svg>"); }
+  .btns .b[data-open="milk"] { --wm: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M10.2 5.2c0-1.4.8-2.4 1.8-2.4s1.8 1 1.8 2.4'/><path d='M9 5.4h6v2.4H9z'/><path d='M9.2 7.8h5.6c1.2 0 2 .9 2 2.1v8.6a2.5 2.5 0 0 1-2.5 2.5H9.7a2.5 2.5 0 0 1-2.5-2.5V9.9c0-1.2.8-2.1 2-2.1z'/><path d='M9.5 11.5h2M9.5 14h2M9.5 16.5h2'/></svg>"); }
+  .btns .b[data-open="pump"] { --wm: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M8 5c1.8 2.4 3 4 3 5.6a3 3 0 0 1-6 0C5 9 6.2 7.4 8 5z'/><path d='M16 11c1.8 2.4 3 4 3 5.6a3 3 0 0 1-6 0c0-1.6 1.2-3.2 3-5.6z'/></svg>"); }
+  .btns .b[data-a="end"] { --wm: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='8'/><path d='M8.5 12.3l2.4 2.4 4.6-5'/></svg>"); }
+  .btns .b[data-t="pee"] { --wm: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4c2.6 3.4 4.4 5.7 4.4 8a4.4 4.4 0 0 1-8.8 0c0-2.3 1.8-4.6 4.4-8z'/><path d='M5 20.5h14'/></svg>"); }
+  .btns .b[data-open="poop"] { --wm: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M7 19h10a3 3 0 0 0 .6-5.9A3.5 3.5 0 0 0 14 9a3 3 0 0 0-5.6 1.4A3.5 3.5 0 0 0 7 19z'/></svg>"); }
+  .btns .b[data-open="both"] { --wm: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><defs><mask id='m'><rect width='24' height='24' fill='white'/><path d='M12 4c2.6 3.4 4.4 5.7 4.4 8a4.4 4.4 0 0 1-8.8 0c0-2.3 1.8-4.6 4.4-8z' transform='translate(-1.5 -1) scale(.75)' fill='black' stroke='black' stroke-width='2.13'/></mask></defs><path d='M7 19h10a3 3 0 0 0 .6-5.9A3.5 3.5 0 0 0 14 9a3 3 0 0 0-5.6 1.4A3.5 3.5 0 0 0 7 19z' transform='translate(6 6.5) scale(.75)' stroke-width='2.13' mask='url(%23m)'/><path d='M12 4c2.6 3.4 4.4 5.7 4.4 8a4.4 4.4 0 0 1-8.8 0c0-2.3 1.8-4.6 4.4-8z' transform='translate(-1.5 -1) scale(.75)' stroke-width='2.13'/></svg>"); }
+  .btns .b[data-open="spit"] { --wm: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M3 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0'/><path d='M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0'/></svg>"); }
+  /* 色の丸はやめて、ボタンのふちをその色に（2026-11-14） */
+  .btns .b:not(.low) .sw { display: none; }
+  .btns .b[data-open="breast"] { border: 4px solid var(--breast); }
+  .btns .b[data-open="milk"] { border: 4px solid var(--milkLine); }
+  .btns .b[data-open="pump"] { border: 4px solid var(--pump); }
+  .btns .b[data-t="pee"] { border: 4px solid var(--pee); }
+  .btns .b[data-open="poop"] { border: 4px solid var(--poop); }
+  .btns .b[data-open="both"] { border: 4px solid; border-color: var(--pee) var(--poop) var(--poop) var(--pee); }
+  .btns .b[data-open="spit"] { border: 4px solid var(--spit); }
+  .btns .b.bath { border: 4px solid var(--bath); }
+  .btns .b[data-open="other"] { position: relative; overflow: hidden; }
+  .btns .b[data-open="other"]::after { content: ''; position: absolute; inset: 5px 8px; background: currentColor; opacity: .12; pointer-events: none; -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg>") center/contain no-repeat; mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg>") center/contain no-repeat; }
+  /* 上の4つのボタンは「その他」の中へ（2026-11-14）。要素は残して隠す */
+  /* 母乳ボタンの長押し：左右の選択 */
+  .btns .b[data-open="breast"], .btns .b[data-open="poop"], .btns .b[data-open="both"] { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .btns .b .flr { position: absolute; left: 0; right: 0; bottom: 5px; font-size: 11px; font-weight: 600; opacity: .45; pointer-events: none; }
+  .btns .b.lp { transform: scale(.97); }
+  .lrpop { font-size: 20px; position: fixed; z-index: 80; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; pointer-events: none; animation: lrin .12s ease-out; }
+  @keyframes lrin { from { opacity: 0; transform: scale(.94); } }
+  .lrpop > div { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 18px; font-weight: 750; font-size: inherit; white-space: nowrap; background: var(--btn); color: var(--btnInk); border: 2.5px solid var(--lc, var(--breast)); box-shadow: var(--shadow); }
+  .lrpop .lrc { font-size: 17px; opacity: .9; border-style: dashed; }
+  .lrpop .lrc small { font-size: 11px; font-weight: 600; color: var(--sub); margin-top: 2px; }
+  .lrpop .lrz.on { background: var(--lc, var(--breast)); color: #fff; transform: scale(1.04); }
+  /* ミルクは白。昼はうすい縁どりで見えるように（2026-11-14） */
+  [style*="background:var(--milk)"] { box-shadow: 0 0 0 1px var(--milkEdge); }
+  .dials svg [style*="fill:var(--milk)"]:not([style*="stroke"]) { stroke: var(--milkEdge); stroke-width: 1; }
+  /* うんち・両方・吐き戻しの量のボタン */
+  .bigpick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 12px 0 6px; }
+  .bigpick.three { grid-template-columns: repeat(3, 1fr); }
+  .bigpick button { min-height: 120px; border-radius: 20px; background: var(--chip); font-size: 30px; font-weight: 700; color: var(--ink); }
+  .bigpick button:active { transform: scale(.97); opacity: .8; }
+  .vsw button { padding: 8px 16px; font-size: 14px; }
+  .rhead button { font-size: 14.5px; padding: 9px 16px; border-radius: 12px; }
+  .chip { min-height: 46px; font-size: 15.5px; }
+  .list .t, .list .n { padding: 12px 0; }
+  .ph .x { font-size: 17px; padding: 10px 6px; }
+  .acts .btn { min-height: 58px; font-size: 18px; border-radius: 16px; }
+  .rowl { padding: 15px 2px; }
+  .rowl button.v { padding: 6px 0 6px 12px; }
+  .segc button { min-height: 50px; font-size: 16px; }
+  .segc:has(> :nth-child(6)) button { font-size: 14px; padding: 6px 2px; white-space: nowrap; }
+  .segc.gr button { min-height: 40px !important; font-size: 14px !important; }
+  .quick button { min-height: 48px; font-size: 16px; }
+  .stepper button { width: 64px; height: 64px; border-radius: 32px; }
+  .daystep button { width: 56px; height: 48px; border-radius: 12px; font-size: 22px; }
+  .pick button { padding: 17px 4px; }
+  /* スクロール窓：光っている帯の横幅いっぱい、どこからでもスクロールできる。数字も大きく */
+  .wheels .wheel { flex: 1 1 0; width: auto !important; min-width: 0; }
+  .wheels .wc { flex: 1 1 0; min-width: 0; }
+  .wheels .wc .wheel { width: 100% !important; flex: none; }
+  .wheel { height: 260px; }
+  .wheel .pad { height: 104px; }
+  .wheel .it { height: 52px; font-size: 30px; }
+  .band { top: 104px; height: 52px; border-radius: 14px; }
+  .wheel.big { height: 300px; }
+  .wheel.big .pad { height: 120px; }
+  .wheel.big .it { height: 60px; font-size: 36px; }
+  .bandc { top: 146px; height: 60px; border-radius: 16px; }
+  .wheel.ivw { height: 360px; }
+  .wheel.ivw .pad { height: 144px; }
+  .wheel.ivw .it { height: 72px; font-size: 42px; }
+  .wheel.ivw .it small { font-size: 24px; }
+  .band.ivw { top: 144px; height: 72px; border-radius: 18px; }
+  .wheel.huge { height: 400px; }
+  .wheel.huge .pad { height: 160px; }
+  .wheel.huge .it { height: 80px; font-size: 56px; font-weight: 700; }
+  .wheel.huge .it small { font-size: 26px !important; font-weight: 600; color: var(--sub); margin-left: 6px; }
+  .band.huge { top: 160px; height: 80px; border-radius: 20px; }
+  .wheels .unitl { font-size: 26px; font-weight: 700; color: var(--sub); padding: 0 2px; flex: none; }
+
+  /* 壁掛け（横向き）：スクロールなしで全部収める */
+  @media (orientation: landscape) and (min-width: 800px) {
+    html, body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+    .wrap { height: 100%; grid-template-columns: 1.14fr 1fr; }
+    .colL .hero { flex: none; }
+    .colL .tl { flex: 1 1 0; }
+    .colR .controls { flex: none; }
+    .colR .recentcard { flex: 1 1 0; overflow: hidden; }
+    .colR .recentcard .list { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    .sheet { align-items: center; }
+    .panel { border-radius: 26px; max-width: 520px; }
+  }
+  @media (max-width: 700px) {
+    .stats { grid-template-columns: repeat(3, 1fr); row-gap: 10px; }
+    .btns { grid-template-columns: repeat(2, 1fr); }
+    .b.low { grid-column: span 1; }
+    .b.low.bath { grid-column: span 1; }
+    .hero { grid-template-columns: 1fr; }
+    .plot { min-height: 150px; }
+  }
+  @media (max-width: 700px) {
+    :root { --clk: 64px; }
+    .top { margin-bottom: 6px; gap: 8px; align-items: flex-start; }
+    .top-r { padding-bottom: 0; align-items: flex-end; min-width: 0; }
+    .date .dd { font-size: 19px; }
+    .date .da { font-size: 12.5px; }
+    .hero { grid-template-columns: 1fr 1fr; padding-top: 44px; gap: 4px 10px; }
+    .since { font-size: 40px; }
+    .since.long { font-size: 34px; }
+    .nextT { font-size: 40px; }
+    .since, .nextT { height: 44px; }
+    .nextSub, .sinceSub { font-size: 13px; }
+    .lr { gap: 5px; }
+    .sinceRow, .subRow { gap: 8px; }
+    .subRow { margin-top: 6px; }
+    .lrd { width: 32px; height: 32px; font-size: 16px; border-width: 2px; }
+    .lrt { display: none; }
+    .hero.hasLR { grid-template-columns: 1fr 1fr; }
+    .hero.hasLR .subRow, .hero.hasLR .nextSub { margin-top: 6px; }
+    .pill { top: 8px; right: 10px; height: 26px; font-size: 11.5px; padding: 0 11px; }
+    .meta { text-align: left; font-size: 13px; }
+    .tlhead { flex-wrap: wrap; gap: 6px; }
+    .tlhead .label { white-space: nowrap; }
+    .legend { width: 100%; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; }
+    .tk.minor { display: none; }
+    .chip { font-size: 12.5px; padding: 8px 2px; white-space: nowrap; }
+    .stat .v { font-size: 18px; }
+  }
+  @media (orientation: portrait) {
+    .dials { flex: none; height: 190px; }
+  }
+
+  .ptile { flex: none; align-self: center; width: clamp(84px, 15vh, 128px); height: clamp(84px, 15vh, 128px); margin: 0 auto; border-radius: 18px; overflow: hidden; background: var(--chip) center/cover no-repeat; box-shadow: var(--shadow); border: 1px solid var(--line); pointer-events: auto !important; display: none; }
+  .ptile.show { display: block; }
+  /* 写真の帯（右の列、さいきんの記録の上）。20秒ごとにふわっと切り替え、ゆっくり寄る */
+  .pstrip { display: none; position: relative; flex: none; width: 100%; height: clamp(96px, 14vh, 130px); padding: 0; overflow: hidden; }
+  .pstrip.show { display: block; }
+  .pimg { position: absolute; inset: 0; overflow: hidden; isolation: isolate; opacity: 0; transition: opacity 1.4s ease; }
+  .pimg.on { opacity: 1; }
+  .pimg::before { content: ''; position: absolute; inset: -24px; z-index: -1; background: var(--img) center/cover no-repeat; filter: blur(18px) brightness(.85) saturate(1.1); }
+  .pimg::after { content: ''; position: absolute; inset: 0; background: var(--img) center/contain no-repeat; transform: scale(1); transition: transform 22s linear; }
+  .pimg.on::after { transform: scale(1.05); }
+  .pdots { position: absolute; right: 12px; bottom: 9px; display: flex; gap: 5px; }
+  .pdots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 0 2px rgba(0,0,0,.35); }
+  .pdots i.on { background: #fff; }
+  body.night .pimg { filter: brightness(.72); }
+  @media (prefers-reduced-motion: reduce) { .pimg::after, .pimg.on::after { transform: none; } }
+  .top > .ptile { pointer-events: auto; }
+  .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .pgrid .ph1 { aspect-ratio: 1; border-radius: 12px; background: var(--chip) center/cover no-repeat; border: 0; padding: 0; }
+  .pbig { width: 100%; aspect-ratio: 4/3; border-radius: 16px; background: var(--chip) center/contain no-repeat; margin-top: 8px; }
+  .mlist { margin: 6px 0 0; padding: 0; list-style: none; }
+  .mlist li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: flex-start; }
+  .mlist .mth { flex: none; width: 64px; height: 64px; border-radius: 12px; background: var(--chip) center/cover no-repeat; }
+  .mlist .md { font-size: 12.5px; color: var(--sub); font-weight: 600; }
+  .mlist .mt { font-size: 16px; line-height: 1.4; margin-top: 2px; word-break: break-word; }
+  .like { display: block; width: 100%; text-align: left; margin: 6px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--chip); font-size: 14.5px; line-height: 1.5; color: var(--ink); }
+  .like b { font-variant-numeric: tabular-nums; }
+  .like small { color: var(--sub); font-weight: 500; }
+  .timeRow { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .timeRow input { flex: 1; font: inherit; font-size: 17px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); }
+
+  /* 起動時の読み込み画面：データが届いた瞬間に消す（アニメの終わりは待たない） */
+  #boot { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: var(--bg); transition: opacity .28s ease; }
+  #boot.gone { opacity: 0; pointer-events: none; }
+  #boot svg { width: min(34vmin, 180px); height: auto; overflow: visible; }
+  #boot .ring { fill: none; stroke: var(--grid1); }
+  #boot .spin { transform-origin: 50px 50px; transform-box: view-box; }
+  #boot .a1 { animation: bootSpin 1.6s cubic-bezier(.55,.15,.45,.85) infinite; }
+  #boot .a2 { animation: bootSpin 2.4s linear infinite reverse; }
+  #boot .a3 { animation: bootSpin 3.2s linear infinite; }
+  #boot .core { transform-origin: 50px 50px; transform-box: view-box; animation: bootPulse 1.6s ease-in-out infinite; }
+  #boot .bl { color: var(--sub); font-size: 15px; font-weight: 600; letter-spacing: .08em; animation: bootFade 1.6s ease-in-out infinite; }
+  @keyframes bootSpin { to { transform: rotate(360deg); } }
+  @keyframes bootPulse { 0%, 100% { transform: scale(.7); opacity: .55; } 50% { transform: scale(1.15); opacity: 1; } }
+  @keyframes bootFade { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #boot .a1, #boot .a2, #boot .a3 { animation-duration: 6s; } }
+
+  /* ───────── VER2（2026-11-26）：ホーム＝いまの様子と記録、ほかは下のタブ ───────── */
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .v2 { --clk: clamp(64px, 15.5vh, 124px); }
+  .v2 .top { margin-bottom: 4px; align-items: center; justify-content: flex-start; gap: 18px; pointer-events: auto; }
+  .v2 .top-r { padding-bottom: 0; align-items: flex-start; }
+  .v2 .date { text-align: left; }
+  .v2 .clock { font-weight: 700; letter-spacing: -0.04em; touch-action: none; }
+  .v2 .vsw { align-self: center; margin: 2px 0 4px; padding: 3px; border-radius: 12px; }
+  .v2 .vsw button { padding: 7px 14px; font-size: 13.5px; border-radius: 9px; }
+  .v2 .tl { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .v2 .tl .plot { background: var(--card); border-radius: 22px; padding: 12px 14px; box-shadow: var(--shadow); border: 1px solid var(--line); flex: none; min-height: 150px; }
+  .v2 .tl.vclock .dials { display: flex; justify-content: center; grid-template-columns: none; }
+  .v2 .tl.vclock .dials svg { width: auto; max-width: 100%; height: 100%; aspect-ratio: 1; }
+  .v2 .stats { flex: none; }
+
+  .v2 .hero { padding: 12px 18px 14px; grid-template-columns: 1.25fr 1fr; }
+  .v2 .hero.hasLR { grid-template-columns: 1.3fr 1fr; }
+  .v2 .since, .v2 .nextT, .v2 .since.long { height: clamp(40px, 10vh, 84px); font-size: clamp(40px, 10vh, 84px); }
+  .v2 .since.long { font-size: clamp(36px, 8.6vh, 72px); }
+  .v2 .nextBlk { border-left: 1px solid var(--line); padding-left: 18px; }
+  .v2 .nextLbl { background: none; margin-left: -6px; padding: 0 6px; color: var(--accent); font-size: 13.5px; }
+  .v2 .nextLbl .chev { font-size: 19px; line-height: 0; margin-left: 1px; }
+  .v2 .nextLbl.once { background: var(--accent); color: #fff; }
+  .v2 .memo { flex: none; height: 52px; margin: 0; }
+  .v2 .memo.n1 { font-size: 30px; }
+  .v2 .memo.n2 { font-size: 18px; }
+  .v2 .secLbl { font-size: 13px; font-weight: 700; color: var(--ink); margin: 2px 2px -2px; }
+  .v2 .secLbl span { font-weight: 500; color: var(--sub); margin-left: 10px; font-size: 12px; }
+
+  .v2 .r1 { flex: none; display: grid; grid-template-columns: 1.75fr 1fr; gap: 10px; height: clamp(96px, 15vh, 124px); }
+  .v2 .r2 { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; height: clamp(66px, 10.5vh, 88px); }
+  .v2 .rec { background: var(--btn); color: var(--btnInk); border-radius: 18px; box-shadow: var(--shadow); padding: 8px 14px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; border: 3px solid transparent; text-align: left; min-width: 0; }
+  .v2 button.rec:active, .v2 .side:active, .v2 .chip2:active { transform: scale(.96); opacity: .8; }
+  .v2 .rec .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; flex: none; }
+  .v2 .rBig { font-size: clamp(19px, 3.1vh, 24px); font-weight: 700; display: flex; align-items: center; white-space: nowrap; }
+  .v2 .rSub { font-size: 12.5px; color: var(--sub); font-weight: 600; margin-top: 3px; white-space: nowrap; }
+  .v2 .rec.milk { border-color: var(--milkEdge); }
+  body.night .v2 .rec.milk { border-color: var(--milk); }
+  .v2 .rec.pee { border-color: var(--pee); }
+  .v2 .rec.poop { border-color: var(--poop); }
+  .v2 .rec.both { border-color: var(--pee) var(--poop) var(--poop) var(--pee); }
+  .v2 .rec.breast { border-color: var(--breast); padding: 6px 8px 8px; justify-content: flex-start; align-items: stretch; }
+  .v2 .rt { display: flex; align-items: center; font-size: 13.5px; font-weight: 700; color: var(--sub); padding: 0 4px; height: 24px; }
+  .v2 .rt .dot { width: 11px; height: 11px; }
+  .v2 .rtSub { margin-left: 10px; font-weight: 600; }
+  .v2 .nos { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--sub); background: var(--chip); border-radius: 8px; padding: 4px 9px; }
+  .v2 .split { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; min-height: 0; }
+  .v2 .side { position: relative; border-radius: 12px; background: var(--chip); font-size: clamp(26px, 4.4vh, 34px); font-weight: 700; display: grid; place-items: center; }
+  .v2 .side.sug { background: color-mix(in srgb, var(--breast) 24%, transparent); }
+  .v2 .side em { position: absolute; top: 5px; right: 8px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--breast); }
+  body.night .v2 .side em { color: var(--ink); opacity: .7; }
+  .v2 .side.sm { font-size: clamp(17px, 2.8vh, 21px); background: var(--card); box-shadow: var(--shadow); }
+  .v2 .side.pri { background: var(--accent); color: #fff; font-size: clamp(20px, 3.3vh, 26px); }
+  .v2 .rec.live { background: color-mix(in srgb, var(--breast) 16%, var(--btn)); }
+  .v2 .rec.live .rt { color: var(--ink); font-size: 16px; }
+
+  .v2 .chips2 { flex: none; display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .v2 .chipLbl { font-size: 12px; color: var(--sub); font-weight: 700; margin-right: 2px; }
+  .v2 .chip2 { background: var(--btn); color: var(--btnInk); box-shadow: var(--shadow); border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; }
+  .v2 .chip2 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .v2 .recentcard { padding: 8px 14px 4px; }
+  .v2 .rhead button { color: var(--accent); }
+
+  /* 下のタブ */
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; height: calc(64px + env(safe-area-inset-bottom)); padding: 0 max(16px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 2px; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(20,24,40,.05); }
+  .tabbar .tab { width: clamp(64px, 9vw, 96px); height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11.5px; font-weight: 600; color: var(--sub); border-radius: 12px; }
+  .tabbar .tab svg { width: 26px; height: 26px; }
+  .tabbar .tab.on { color: var(--accent); }
+  .tabbar .tab:active { background: var(--chip); }
+  .tabbar .voiceTab { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; background: var(--chip); border-radius: 999px; padding: 9px 15px 9px 11px; white-space: nowrap; }
+  .tabbar .voiceTab svg { width: 20px; height: 20px; color: var(--sub); }
+
+  /* 記録したあとの帯 */
+  .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .toast.rec { padding: 10px 10px 12px 18px; gap: 12px; overflow: hidden; max-width: calc(100vw - 24px); }
+  .toast .tbs { display: flex; gap: 6px; flex: none; }
+  .toast .ta2 { background: rgba(255,255,255,.14); color: inherit; border-radius: 11px; padding: 10px 13px; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+  .toast .ta2.undo { color: #ff8a80; }
+  .toast .tm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .toast .tbar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #5ab0ff; transform-origin: left; }
+  .toast.rec .tbar { animation: tbar 8s linear forwards; }
+  @keyframes tbar { to { transform: scaleX(0); } }
+
+  /* 設定の札 */
+  .bd { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 8px; vertical-align: 1px; white-space: nowrap; }
+  .bd.fam { background: rgba(34,160,107,.14); color: #1d7a4e; }
+  .bd.dev { background: var(--chip); color: var(--sub); }
+  body.night .bd.fam { color: #8fd0ae; }
+
+  @media (orientation: landscape) and (min-width: 800px) {
+    .wrap.v2 { grid-template-columns: 0.82fr 1fr; }
+    .v2 .colR .recentcard { flex: 1 1 0; min-height: 90px; }
+  }
+  @media (max-width: 700px) {
+    .v2 .r1 { grid-template-columns: 1fr; height: auto; }
+    .v2 .rec.breast { height: 110px; }
+    .v2 .rec.milk { height: 64px; }
+    .tabbar .tab { width: auto; flex: 1; }
+    .tabbar .voiceTab span { display: none; }
+    .tabbar .voiceTab { padding: 9px; }
+    .toast.rec { flex-wrap: wrap; left: 12px; right: 12px; transform: translate(0, 220%); }
+    .toast.rec.show { transform: none; }
+    .v2 .tl.vclock .dials { height: 320px; flex: none; }
+  }
+</style>
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<meta name="apple-mobile-web-app-title" content="PONログ">
+<meta name="robots" content="noindex">
+</head>
+<body>
+''
+<script>(function () { var h = new Date().getHours(); if (h >= 20 || h < 7) document.body.classList.add('night'); })();</script>
+<div id="boot" aria-live="polite" aria-label="読み込み中">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle class="ring" cx="50" cy="50" r="40" stroke-width="7"/>
+    <circle class="ring" cx="50" cy="50" r="25" stroke-width="7"/>
+    <g class="spin a1"><path d="M50 10 A40 40 0 0 1 86 67" fill="none" stroke="var(--feed)" stroke-width="7" stroke-linecap="round"/></g>
+    <g class="spin a2"><path d="M25 50 A25 25 0 0 0 44 74" fill="none" stroke="var(--breast)" stroke-width="7" stroke-linecap="round"/></g>
+    <g class="spin a3"><circle cx="34" cy="78" r="4" fill="var(--pee)"/><circle cx="40" cy="27" r="3.4" fill="var(--pee)"/></g>
+    <circle class="core" cx="50" cy="50" r="4" fill="var(--feed)"/>
+  </svg>
+  <div class="bl">PONログ</div>
+</div>
+<div class="wrap v2">
+  <div class="colL">
+    <div class="top">
+      <div class="clock" id="clock" title="下に引くと画面を最新にします">--:--</div>
+      <div class="top-r">
+        <div class="date"><div class="dd" id="date"></div><div class="da"><span id="age"></span><span class="wx" id="wx"></span></div></div>
+      </div>
+    </div>
+    <div class="vsw" id="vsw"><button data-view="now">いまの12時間</button><button data-view="prev">前の12時間</button><button data-view="bar">24時間の帯</button></div>
+    <div class="tl" id="tlcard">
+      <div class="plot" id="plot">
+        <div class="axis" id="axis"></div>
+        <div class="lname" style="grid-row:2;line-height:1.5">授乳<br>おむつ</div><div class="lane" id="laneFeed" style="grid-column:2;grid-row:2"></div>
+        <div class="nowwrap"><div class="now" id="nowline"></div></div>
+      </div>
+      <div class="dials" id="dials"></div>
+    </div>
+    <div class="card stats" id="stats"></div>
+  </div>
+
+  <div class="colR">
+    <div class="card hero" id="hero">
+      <span hidden id="ivVal"></span>
+      <div class="blk"><div class="label">前の授乳から</div><div class="sinceRow" id="sinceRow"><div class="since" id="since">--</div><div class="lr" id="lr" hidden><div class="lrc" data-s="左"><div class="lrd">左</div><div class="lrt"></div></div><div class="lrc" data-s="右"><div class="lrd">右</div><div class="lrt"></div></div></div></div><div class="subRow" id="subRow"><div class="sinceSub" id="meta"></div></div></div>
+      <div class="blk nextBlk"><button class="nextLbl" id="nextLbl" aria-label="次の授乳を今回だけ変える"><span id="nextLblTxt">次の授乳</span><b class="chev">›</b></button><div class="nextT" id="nextT">--:--</div><div class="nextSub" id="nextSub"></div></div>
+    </div>
+    <button class="memo empty" id="memoBtn" aria-label="引き継ぎメモ"><span>引き継ぎメモ（タップで書く）</span></button>
+    <div class="secLbl">記録する<span>押すとすぐ記録。直すのは、記録したあとに出る帯から</span></div>
+    <div class="r1">
+      <div class="rec breast" id="brCard"></div>
+      <button class="rec milk" data-open="milk"><span class="rBig"><i class="dot" style="background:var(--milk);box-shadow:inset 0 0 0 1.5px var(--milkEdge)"></i>ミルク</span><span class="rSub" id="milkSub"></span></button>
+    </div>
+    <div class="r2">
+      <button class="rec pee" data-a="add" data-t="pee"><span class="rBig"><i class="dot" style="background:var(--pee)"></i>おしっこ</span></button>
+      <button class="rec poop" data-open="poop"><span class="rBig"><i class="dot" style="background:var(--poop)"></i>うんち</span><span class="rSub">押すと量を選べます</span></button>
+      <button class="rec both" data-open="both"><span class="rBig"><i class="dot" style="background:linear-gradient(180deg,var(--pee) 50%,var(--poop) 50%)"></i>両方</span><span class="rSub">おしっこ＋うんち</span></button>
+    </div>
+    <div class="chips2"><span class="chipLbl">ほかの記録</span>
+      <button class="chip2" data-open="pump"><i class="dot" style="background:var(--pump)"></i>搾乳</button>
+      <button class="chip2" data-open="spit"><i class="dot" style="background:var(--spit)"></i>吐き戻し</button>
+      <button class="chip2" data-a="add" data-t="bath"><i class="dot" style="background:var(--bath)"></i>お風呂</button>
+      <button class="chip2" data-open="temp">体温</button>
+      <button class="chip2" data-open="note">メモ</button>
+      <button class="chip2" data-open="moment">できごと</button>
+    </div>
+    <div class="card recentcard">
+      <div class="rhead"><div class="label">さいきんの記録</div><span style="display:flex;gap:6px"><button id="addBtn">＋ 追加</button><button id="histBtn">すべて見る ›</button></span></div>
+      <ul class="list" id="recent"></ul>
+      <div class="err" id="err"></div>
+    </div>
+  </div>
+</div>
+<nav class="tabbar" id="tabbar">
+  <button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5H14v-6h-4v6H5.5A1.5 1.5 0 0 1 4 19.5z"/></svg><span>ホーム</span></button>
+  <button class="tab" data-tab="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>きろく</span></button>
+  <button class="tab" data-tab="grow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18"/><path d="M4 16l5-5 4 3 7-8"/></svg><span>成長</span></button>
+  <button class="tab" data-tab="album"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg><span>アルバム</span></button>
+  <button class="tab" data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>設定</span></button>
+  <button class="voiceTab" id="voiceTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>声の案内 <b data-voice-status></b></span></button>
+</nav>
+<span hidden id="agoBtn"><span id="agoV"></span></span>
+
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast"></div>
+<button class="alarmBar" id="alarmBar" hidden>お知らせを鳴らすには、ここをタップ</button>
+
+<script>
+// GASから配るときは埋め込み、別の場所に置くときはURLの#以降（#key=..&exec=..）から読む
+var HASH = {}; location.hash.replace(/^#/, '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) HASH[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+var SAVED = {}; try { SAVED = JSON.parse(localStorage.getItem('pon.cfg') || '{}'); } catch (e) {}
+if (HASH.key && HASH.exec) { try { localStorage.setItem('pon.cfg', JSON.stringify({ key: HASH.key, exec: HASH.exec })); } catch (e) {} }
+var KEY = HASH.key || SAVED.key || '';
+var EXEC = HASH.exec || SAVED.exec || '';
+var S = null, ago = 0, nightOverride = ls('pon.night') === 'day' ? false : ls('pon.night') === 'night' ? true : null, ED = null;
+var $ = function (id) { return document.getElementById(id); };
+var TYPE_LABEL = { breast: '母乳', milk: 'ミルク', pump: '搾乳', pee: 'おしっこ', poop: 'うんち', both: '両方', memo: 'メモ', moment: 'できごと', weight: '体重', height: '身長', spit: '吐き戻し', temp: '体温', bath: 'お風呂' };
+var GROW = { weight: { label: '体重', unit: 'g', step: 10, big: 100, def: 3000, dec: 0 }, height: { label: '身長', unit: 'cm', step: 0.1, big: 1, def: 50, dec: 1 } };
+var SIDE = { L: '左', R: '右' };
+var COLORS = { breast: 'var(--breast)', milk: 'var(--milk)', pump: 'var(--pump)', spit: 'var(--spit)', bath: 'var(--bath)', pee: 'var(--pee)', poop: 'var(--poop)', both: 'linear-gradient(135deg,var(--pee) 50%,var(--poop) 50%)' };
+function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }
+
+/* ───────── 通信 ───────── */
+function call(params, cb) {
+  params.key = KEY; params.dev = params.dev || '壁の画面'; params.t_ = Date.now();
+  var q = Object.keys(params).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
+  fetch(EXEC + '?' + q, { redirect: 'follow' }).then(function (r) { return r.json(); }).then(cb).catch(function (e) {
+    if (window.google && google.script && google.script.run) google.script.run.withSuccessHandler(cb).withFailureHandler(showErr).api(params);
+    else showErr(e);
+  });
+}
+function showErr(e) { hideBoot(); $('err').textContent = '通信できませんでした（' + (e && e.message || e) + '）'; }
+function hideBoot() { var b = $('boot'); if (!b || b.classList.contains('gone')) return; b.classList.add('gone'); setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 400); }
+setTimeout(hideBoot, 15000);
+function showWx(o) { $('wx').innerHTML = '最高 <b class="hi">' + o.hi + '°</b> 最低 <b class="lo">' + o.lo + '°</b>'; }
+function loadWx() {
+  var t = new Date(), ds = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()), c = null;
+  try { c = JSON.parse(ls('pon.wx') || 'null'); } catch (e) {}
+  if (c && c.d === ds) { showWx(c); if (Date.now() - c.at < 3600000) return; }
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=35.65&longitude=139.69&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo&forecast_days=1')
+    .then(function (r) { return r.json(); })
+    .then(function (j) { var o = { d: ds, hi: Math.round(j.daily.temperature_2m_max[0]), lo: Math.round(j.daily.temperature_2m_min[0]), at: Date.now() }; ls('pon.wx', JSON.stringify(o)); showWx(o); })
+    .catch(function () {});
+}
+function refresh() { loadWx(); call({ a: 'state' }, function (r) { if (r && r.ok) { S = r; render(); } hideBoot(); }); }
+
+/* ───────── 表示用の道具 ───────── */
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function hm(t) { var d = new Date(t); return d.getHours() + ':' + pad(d.getMinutes()); }
+function durJa(ms) { var m = Math.max(0, Math.floor(ms / 60000)); var h = Math.floor(m / 60); return (h ? h + '時間' : '') + (m % 60) + '分'; }
+function startOfDay(d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); }
+function iso(ms) { return new Date(ms + 9 * 3600000).toISOString().slice(0, 19) + '+09:00'; }
+function ivTxt(min) { return Math.floor(min / 60) + ':' + pad(min % 60); }
+function isNight() { if (nightOverride !== null) return nightOverride; var h = new Date().getHours(); return h >= 20 || h < 7; }
+function evText(e) {
+  var t = e.label + (e.side ? ' ' + e.side : '');
+  if (e.amt !== '' && e.amt != null) t += ' ' + e.amt + (e.unit || '');
+  if (e.min) t += ' ' + e.min + '分';
+  return t;
+}
+function typeOf(e) { return e.type; }
+
+/* ───────── 上段・ヒーロー ───────── */
+
+
+(function () { // 時計を下へ引くと画面を読み込み直す（説明なしの隠し操作。2026-11-14）
+  var c = $('clock'); if (!c) return; var y0 = null, x0 = 0;
+  c.style.touchAction = 'none';
+  c.addEventListener('pointerdown', function (e) { y0 = e.clientY; x0 = e.clientX; try { c.setPointerCapture(e.pointerId); } catch (er) {} });
+  c.addEventListener('pointermove', function (e) { if (y0 === null) return; var d = Math.max(0, Math.min(90, e.clientY - y0)); c.style.transform = 'translateY(' + d * 0.5 + 'px)'; c.style.opacity = String(1 - d / 300); });
+  c.addEventListener('pointerup', function (e) { if (y0 === null) return; var d = e.clientY - y0, dx = Math.abs(e.clientX - x0); y0 = null; c.style.transform = ''; c.style.opacity = '';
+    if (d > 80 && dx < 60) { c.style.opacity = '.3'; location.reload(); } });
+  c.addEventListener('pointercancel', function () { y0 = null; c.style.transform = ''; c.style.opacity = ''; });
+})();
+function tick() {
+  var now = new Date();
+  $('clock').textContent = now.getHours() + ':' + pad(now.getMinutes());
+  $('date').textContent = (now.getMonth() + 1) + '/' + now.getDate() + '（' + '日月火水木金土'.charAt(now.getDay()) + '）';
+  if (S && S.child) $('age').textContent = S.child.name + ' 生後' + Math.floor((startOfDay(now) - startOfDay(new Date(S.child.birth))) / 86400000) + '日';
+  document.body.classList.toggle('night', isNight());
+  if (S) { renderHero(); renderBreast(); placeNow(); checkAnnounce(); renderStats(); }
+  camTick(now);
+}
+function renderHero() {
+  var now = Date.now(), hero = $('hero');
+  if (!S) { hero.classList.remove('warn', 'alert'); return; }
+  $('ivVal').textContent = ivTxt(S.notifyMin);
+  if (!S.lastFeed) { hero.classList.remove('warn', 'alert'); $('since').innerHTML = '--'; $('nextT').textContent = '--:--'; $('nextSub').textContent = ''; $('meta').textContent = 'まだ記録がありません'; $('lr').hidden = true; $('hero').classList.remove('hasLR'); fitAll(); return; }
+  var base = S.feedSessionStart || S.lastFeed.t, mAll = Math.max(0, Math.floor((now - base) / 60000));
+  $('since').classList.toggle('long', mAll >= 60);
+  $('since').innerHTML = '<span>' + (mAll >= 60 ? Math.floor(mAll / 60) + '<small>時間</small>' + pad(mAll % 60) + '<small>分</small>' : mAll + '<small>分</small>') + '</span>';
+  var next = nextFeedMs(), rem = next - now;
+  $('nextT').textContent = hm(next);
+  $('nextSub').textContent = (rem > 0 ? 'あと ' + durJa(rem) : durJa(-rem) + ' 過ぎています');
+  $('nextLbl').classList.toggle('once', !!S.nextOnce); $('nextLblTxt').textContent = S.nextOnce ? '次回授乳（今回だけ）' : S.bathShortActive ? '次回授乳（お風呂 −' + S.bathShortActive + '分）' : '次回授乳';
+  // 予定から10分過ぎても授乳していなければ赤く点滅（毎秒つけ外しすると点滅が途切れるので、変わるときだけ切り替える）2026-11-14
+  var late = rem <= -10 * 60000;
+  hero.classList.toggle('alert', late); hero.classList.toggle('warn', !late && rem <= 10 * 60000);
+  var lf = S.lastFeed;
+  var what = lf.type === 'milk' ? 'ミルク ' + lf.amt + 'ml' : lf.type === 'pump' ? '搾乳 ' + lf.amt + 'ml' : '母乳' + (S.lastSides.length ? ' ' + S.lastSides.join('→') : '');
+  $('meta').innerHTML = '<b>' + hm(base) + '</b> ' + what;
+  renderLR();
+}
+
+// 前回の左右の丸。前回の側を塗り、反対側に「次」。側の記録がなければ出さない（2026-11-15）
+function renderLR() {
+  var last = S && (S.lastBreastSide || (S.lastSides && S.lastSides.length ? S.lastSides[S.lastSides.length - 1] : ''));
+  var lr = $('lr'); lr.hidden = !last; $('hero').classList.toggle('hasLR', !!last);
+  if (last) Array.prototype.forEach.call(lr.children, function (c) { var on = c.getAttribute('data-s') === last; c.classList.toggle('last', on); c.querySelector('.lrt').textContent = on ? '前回' : '次'; });
+  fitAll();
+}
+// 欄に入りきらないときだけ文字を小さくする（2026-11-15）。表示が変わったときと画面の大きさが変わったときだけ測る
+//  1) 時計＋日付・気温が左の列に入るように、時計の大きさ（--clk）を下げる（元の60%まで）
+//  2) 前回の左右の丸（fitLR）
+//  3) 次回授乳の時刻が右の欄に入るように小さくする
+var _fitKey = '';
+function fitAll() {
+  var lr = $('lr'), since = $('since');
+  var key = [lr.hidden, since.textContent, (lr.querySelector('.last') || {}).textContent, $('clock').textContent, $('date').textContent, $('age').textContent, $('wx').textContent, $('nextT').textContent, innerWidth, innerHeight, document.body.classList.contains('night')].join('|');
+  if (key === _fitKey) return; _fitKey = key;
+  fitTop(); fitLR(); fitNext();
+}
+function fitTop() {
+  var colL = document.querySelector('.colL'), top = document.querySelector('.top'), clock = $('clock'), tr = document.querySelector('.top-r');
+  colL.style.removeProperty('--clk');
+  var cs = getComputedStyle(top), avail = top.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.columnGap || 12);
+  var cw = clock.getBoundingClientRect().width, tw = tr.scrollWidth;
+  if (cw + tw <= avail) return;
+  var clk = parseFloat(getComputedStyle(clock).fontSize), nc = clk * (avail - tw) / cw * 0.98;
+  colL.style.setProperty('--clk', Math.max(clk * 0.6, nc) + 'px');
+}
+function fitNext() {
+  var n = $('nextT'); n.style.fontSize = '';
+  var w = n.parentNode.clientWidth, need = n.scrollWidth; if (need <= w) return;
+  n.style.fontSize = parseFloat(getComputedStyle(n).fontSize) * w / need * 0.98 + 'px';
+}
+function fitLR() {
+  // 丸は数字の横に置いたまま動かさない（時刻の桁が増えても下の段へ落とさない）。2026-11-17
+  var lr = $('lr'), row = $('sinceRow'), since = $('since');
+  since.style.fontSize = ''; lr.style.marginBottom = ''; lr.style.removeProperty('--lrd'); if (lr.parentNode !== row) row.appendChild(lr);
+  if (lr.hidden) return;
+  var avail = row.parentNode.clientWidth, need = row.scrollWidth; if (need <= avail) { alignLR(); return; }
+  var sp = since.firstElementChild ? since.firstElementChild.getBoundingClientRect().width : 0; if (!sp) return;
+  var cur = parseFloat(getComputedStyle(since).fontSize), nf = cur * (avail - (need - sp)) / sp * 0.98;
+  // 数字は元の50%まで縮める
+  since.style.fontSize = Math.max(nf, cur * 0.5) + 'px';
+  // それでも入らなければ丸の大きさを下げる（36pxまで）
+  need = row.scrollWidth;
+  if (need > avail) {
+    var w = lr.firstElementChild.getBoundingClientRect().width;
+    lr.style.setProperty('--lrd', Math.max(36, w - (need - avail) / 2 - 1) + 'px');
+  }
+  alignLR();
+}
+// 丸の真ん中を、数字（0〜9の字の高さ）の真ん中にそろえる。「前回」「次」は丸の下にはみ出してよい（2026-11-15）
+function alignLR() {
+  var lr = $('lr'), since = $('since'), sp = since.firstElementChild; if (!sp || lr.hidden) return;
+  var probe = document.createElement('span'); probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+  sp.appendChild(probe); var base = probe.getBoundingClientRect().top; probe.remove();
+  var cs = getComputedStyle(since), cv = alignLR.cv || (alignLR.cv = document.createElement('canvas').getContext('2d'));
+  cv.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  var asc = cv.measureText('0').actualBoundingBoxAscent || parseFloat(cs.fontSize) * 0.7;
+  var mid = base - asc / 2, d = lr.querySelector('.lrd').getBoundingClientRect(), dMid = (d.top + d.bottom) / 2;
+  lr.style.marginBottom = (-(mid - dMid)).toFixed(1) + 'px';
+}
+window.addEventListener('resize', function () { _fitKey = ''; if (S) fitAll(); });
+
+/* ───────── 今日の流れ ───────── */
+function xPct(t) { return Math.max(0, Math.min(100, (t - S.dayStart) / 86400000 * 100)); }
+function placeNow() { if (S) { $('nowline').style.left = xPct(Date.now()) + '%'; updateHands(); } }
+function nextFeedMs() { if (!S || !S.lastFeed) return null; if (S.nextOnce && S.nextFeedAt) return S.nextFeedAt; return (S.feedSessionStart || S.lastFeed.t) + (S.notifyMin - (S.bathShortActive || 0)) * 60000; }
+// 次回授乳の帯の長さ（分）。お風呂で早めたときは、もとの帯の終わりは動かさず、早めた分だけ帯をのばす（2026-11-14）
+function winMin() { return 30 + (S && !S.nextOnce ? (S.bathShortActive || 0) : 0); }
+function renderWindow() {
+  var nw = document.getElementById('nextwin'), n = nextFeedMs();
+  if (!nw) { nw = document.createElement('div'); nw.id = 'nextwin'; nw.className = 'nextwin'; document.querySelector('.nowwrap').insertBefore(nw, $('nowline')); }
+  if (n !== null && n >= S.dayStart + 86400000) n -= 86400000;  // 日をまたぐときは、翌日の時刻として左端（0時台）に出す
+  if (n === null || n + winMin() * 60000 <= S.dayStart) { nw.style.display = 'none'; return; }
+  var a = xPct(n), b = xPct(n + winMin() * 60000);
+  nw.style.display = ''; nw.style.left = a + '%'; nw.style.width = Math.max(0.4, b - a) + '%';
+}
+function renderTimeline() {
+  var ax = '';
+  for (var h = 0; h <= 24; h++) {
+    var major = h % 3 === 0, cls = 'tk ' + (major ? 'major' : 'minor') + (h === 0 ? ' edge-l' : h === 24 ? ' edge-r' : '');
+    ax += '<div class="' + cls + '" style="left:' + (h / 24 * 100) + '%">' + h + '</div>';
+  }
+  $('axis').innerHTML = ax;
+  var feed = '', dia = '';
+  S.timeline.forEach(function (e) {
+    if ((e.end || e.t) < S.dayStart) return;
+    var lane = (e.type === 'breast' || e.type === 'milk' || e.type === 'pump') ? 'f' : (e.type === 'pee' || e.type === 'poop' || e.type === 'both' || e.type === 'spit' || e.type === 'bath') ? 'd' : null;
+    if (!lane) return;
+    var html;
+    if (lane === 'f') html = '<div class="seg" style="left:' + xPct(e.t) + '%;width:' + Math.max(e.type === 'breast' ? 1 : 1.2, e.end ? xPct(e.end) - xPct(e.t) : 0) + '%;background:' + COLORS[e.type] + '"></div>';
+    else html = '<div class="pt" style="left:' + xPct(e.t) + '%;background:' + COLORS[e.type] + '"></div>';
+    if (lane === 'f') feed += html; else dia += html;
+  });
+  $('laneFeed').innerHTML = feed + dia;
+  renderWindow();
+  placeNow();
+}
+function bathMark(cx, cy, ink) { // 時計の上のお風呂：色の丸の上に温泉マーク
+  return '<g transform="translate(' + (cx - 6.5).toFixed(1) + ' ' + (cy - 6.8).toFixed(1) + ') scale(' + (13 / 24) + ')" fill="none" stroke-linecap="round" style="stroke:' + ink + '"><path d="M4 12.5a8 6.5 0 0 0 16 0" stroke-width="2.6"/><path d="M7.5 10.5c-1.6-1.8 1.6-3 0-5.2M12 10.5c-1.6-1.8 1.6-3 0-5.2M16.5 10.5c-1.6-1.8 1.6-3 0-5.2" stroke-width="2.5"/></g>';
+}
+function dialSvg(half) {
+  var pt = function (r, deg) { var a = deg * Math.PI / 180; return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]; };
+  // 角度d0〜d1（度）の扇形（内側r=38〜外側r=96）。不透明。角は同じ色の縁取りで少し丸める
+  var cap = function (d0, d1, color) {
+    var rr = 2, ri = 38 + rr, ro = 96 - rr, inset = rr / 67 * 180 / Math.PI;
+    d0 += inset; d1 -= inset; if (d1 - d0 < 0.5) { var m = (d0 + d1) / 2; d0 = m - 0.25; d1 = m + 0.25; }
+    var p1 = pt(ro, d0), p2 = pt(ro, d1), p3 = pt(ri, d1), p4 = pt(ri, d0), f = function (q) { return q[0].toFixed(1) + ' ' + q[1].toFixed(1); };
+    var dd = 'M' + f(p1) + ' A' + ro + ' ' + ro + ' 0 0 1 ' + f(p2) + ' L' + f(p3) + ' A' + ri + ' ' + ri + ' 0 0 0 ' + f(p4) + ' Z';
+    var edge = color === 'var(--milk)' ? '<path d="' + dd + '" style="fill:var(--milkEdge);stroke:var(--milkEdge)" stroke-width="' + (rr * 2 + 2) + '" stroke-linejoin="round"/>' : '';
+    return edge + '<path d="' + dd + '" style="fill:' + color + ';stroke:' + color + '" stroke-width="' + (rr * 2) + '" stroke-linejoin="round"/>';
+  };
+  var o = '<svg viewBox="0 0 200 200" data-half="' + half + '" preserveAspectRatio="xMidYMid meet">';
+  o += '<circle cx="100" cy="100" r="98" style="fill:var(--lane);stroke:var(--line)" stroke-width="1"/>';
+  o += '<circle cx="100" cy="100" r="70" fill="none" style="stroke:var(--band)" stroke-width="16"/>';
+  var nf = nextFeedMs();
+  // 次回授乳の扇は、午前・午後や日付をまたいでも右（今の時計）に、文字盤の位置で出す（2026-11-13）
+  if (nf !== null && half === nowHalf()) {
+    var nd = (((nf - S.dayStart) / 3600000) % 12 + 12) % 12 * 30 - 90;
+    o += cap(nd, nd + winMin() * 0.5, 'var(--winS)');
+    // ふちの点線（2026-11-15）
+    var w1 = pt(96, nd), w2 = pt(96, nd + winMin() * 0.5), w3 = pt(38, nd + winMin() * 0.5), w4 = pt(38, nd), wf = function (q) { return q[0].toFixed(1) + ' ' + q[1].toFixed(1); };
+    o += '<path d="M' + wf(w1) + ' A96 96 0 0 1 ' + wf(w2) + ' L' + wf(w3) + ' A38 38 0 0 0 ' + wf(w4) + ' Z" fill="none" style="stroke:var(--winLine)" stroke-width="1.4" stroke-dasharray="4 3" stroke-linejoin="round"/>';
+  }
+  S.timeline.forEach(function (e) {
+    if (e.type !== 'breast' && e.type !== 'milk' && e.type !== 'pump') return;
+    var hs = (e.t - S.dayStart) / 3600000, h0 = half * 12;
+    var dur = e.end ? (e.end - e.t) / 3600000 : 0; dur = Math.max(dur, 0.25);
+    var s0 = Math.max(hs, h0), s1 = Math.min(hs + dur, h0 + 12);
+    if (s1 <= s0) return;
+    o += cap((s0 - h0) * 30 - 90, (s1 - h0) * 30 - 90, COLORS[e.type]);
+  });
+  // 真ん中の円（扇の内側 r38 に触れない大きさ）
+  o += '<circle cx="100" cy="100" r="33" style="fill:var(--card);stroke:var(--grid3)" stroke-width="1"/>';
+  o += '<circle cx="100" cy="100" r="28" fill="none" style="stroke:var(--grid1)" stroke-width="1"/>';
+  for (var i = 0; i < 12; i++) {
+    var major = i % 3 === 0, tp = pt(87, i * 30 - 90);
+    o += '<text x="' + tp[0].toFixed(1) + '" y="' + (tp[1] + (major ? 5 : 4)).toFixed(1) + '" text-anchor="middle" style="fill:' + (major ? 'var(--ink)' : 'var(--sub)') + '" font-size="' + (major ? 13 : 10) + '" font-weight="' + (major ? 700 : 500) + '" opacity="' + (major ? 1 : .75) + '">' + (i === 0 ? 12 : i) + '</text>';
+  }
+  o += '<text x="100" y="' + (half < 0 ? 119 : 121) + '" text-anchor="middle" style="fill:var(--sub)" font-size="' + (half < 0 ? 8.5 : 11) + '" font-weight="600">' + (half < 0 ? '昨日の午後' : half ? '午後' : '午前') + '</text>';
+  S.timeline.forEach(function (e) {
+    var hrs = (e.t - S.dayStart) / 3600000;
+    if (Math.floor(hrs / 12) !== half) return;
+    if (e.type !== 'pee' && e.type !== 'poop' && e.type !== 'both' && e.type !== 'spit' && e.type !== 'bath') return;
+    var c = pt(70, (hrs - half * 12) * 30 - 90);
+    o += '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="9" style="fill:' + (e.type === 'both' ? 'var(--poop)' : COLORS[e.type]) + ';stroke:var(--sheet)" stroke-width="2"/>';
+    if (e.type === 'bath') o += bathMark(c[0], c[1], 'var(--sheet)');
+    if (e.type === 'both') o += '<path d="M' + (c[0] - 8).toFixed(1) + ' ' + c[1].toFixed(1) + ' a8 8 0 0 1 16 0z" style="fill:var(--pee)"/>';
+  });
+  o += '<line data-hand="' + half + '" x1="100" y1="100" x2="100" y2="14" stroke="var(--alert)" stroke-width="2.2" stroke-linecap="round" style="display:none"/>';
+  o += '<circle cx="100" cy="100" r="3.2" style="fill:var(--alert)"/></svg>';
+  return o;
+}
+function dialSvgClassic(half) {
+  var pt = function (r, deg) { var a = deg * Math.PI / 180; return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]; };
+  var o = '<svg viewBox="0 0 200 200" data-half="' + half + '" preserveAspectRatio="xMidYMid meet">';
+  o += '<circle cx="100" cy="100" r="98" style="fill:var(--lane);stroke:var(--line)" stroke-width="1"/>';
+  o += '<circle cx="100" cy="100" r="70" fill="none" style="stroke:var(--card)" stroke-width="16"/>';
+  o += '<circle cx="100" cy="100" r="50" fill="none" style="stroke:var(--card)" stroke-width="16"/>';
+  var nf = nextFeedMs();
+  if (nf !== null && half === nowHalf()) {
+    var nd = (((nf - S.dayStart) / 3600000) % 12 + 12) % 12 * 30 - 90;
+    {
+      var d0 = nd, d1 = nd + winMin() * 0.5, p1 = pt(96, d0), p2 = pt(96, d1), p3 = pt(38, d1), p4 = pt(38, d0), f = function (q) { return q[0].toFixed(1) + ' ' + q[1].toFixed(1); };
+      o += '<path d="M' + f(p1) + ' A96 96 0 0 1 ' + f(p2) + ' L' + f(p3) + ' A38 38 0 0 0 ' + f(p4) + ' Z" style="fill:var(--win);stroke:var(--winLine)" stroke-width="1.4" stroke-dasharray="4 3" stroke-linejoin="round"/>';  // ふちの点線（2026-11-15）
+    }
+  }
+  for (var i = 0; i < 12; i++) {
+    var major = i % 3 === 0, tp = pt(87, i * 30 - 90);
+    o += '<text x="' + tp[0].toFixed(1) + '" y="' + (tp[1] + (major ? 5 : 4)).toFixed(1) + '" text-anchor="middle" style="fill:' + (major ? 'var(--ink)' : 'var(--sub)') + '" font-size="' + (major ? 14 : 10.5) + '" font-weight="' + (major ? 700 : 500) + '" opacity="' + (major ? 1 : .75) + '">' + (i === 0 ? 12 : i) + '</text>';
+  }
+  o += '<text x="100" y="131" text-anchor="middle" style="fill:var(--sub)" font-size="13" font-weight="600">' + (half < 0 ? '昨日の午後' : half ? '午後' : '午前') + '</text>';
+  S.timeline.forEach(function (e) {
+    var hrs = (e.t - S.dayStart) / 3600000;
+    if (Math.floor(hrs / 12) !== half) return;
+    var ring = (e.type === 'breast' || e.type === 'milk' || e.type === 'pump') ? 70 : (e.type === 'pee' || e.type === 'poop' || e.type === 'both' || e.type === 'spit' || e.type === 'bath') ? 50 : 0;
+    if (!ring) return;
+    var d0 = (hrs - half * 12) * 30 - 90;
+    if (e.type === 'breast' && e.end) {
+      var d1 = Math.min(d0 + Math.max(5, (e.end - e.t) / 3600000 * 30), half ? 270 : 270);
+      var a = pt(ring, d0), b = pt(ring, d1);
+      o += '<path d="M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + ' A' + ring + ' ' + ring + ' 0 ' + ((d1 - d0) > 180 ? 1 : 0) + ' 1 ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) + '" fill="none" stroke="var(--breast)" stroke-width="12" stroke-linecap="round"/>';
+    } else {
+      var c = pt(ring, d0);
+      o += '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="9" style="fill:' + (e.type === 'both' ? 'var(--poop)' : COLORS[e.type].indexOf('gradient') < 0 ? COLORS[e.type] : 'var(--poop)') + ';stroke:var(--card)" stroke-width="2"/>';
+      if (e.type === 'bath') o += bathMark(c[0], c[1], 'var(--card)');
+      if (e.type === 'both') o += '<path d="M' + (c[0] - 8).toFixed(1) + ' ' + c[1].toFixed(1) + ' a8 8 0 0 1 16 0z" style="fill:var(--pee)"/>';
+    }
+  });
+  o += '<line data-hand="' + half + '" x1="100" y1="100" x2="100" y2="14" stroke="var(--alert)" stroke-width="2.2" stroke-linecap="round" style="display:none"/>';
+  o += '<circle cx="100" cy="100" r="3.2" style="fill:var(--alert)"/></svg>';
+  return o;
+}
+// 右＝いまの12時間、左＝そのひとつ前の12時間（午前中は「昨日の午後」）
+function nowHalf() { return (Date.now() - S.dayStart) / 3600000 >= 12 ? 1 : 0; }
+function dialHalves() { var h = (Date.now() - S.dayStart) / 3600000; return h >= 12 ? [0, 1] : [-1, 0]; }
+function dialHalf() { var hv = dialHalves(); return ls('pon.view') === 'prev' ? hv[0] : hv[1]; }
+function renderDials() { if (!S) return; var f = ls('pon.dial') === 'classic' ? dialSvgClassic : dialSvg; $('dials').innerHTML = f(dialHalf()); updateHands(); }
+function updateHands() {
+  if (!S) return;
+  var h = (Date.now() - S.dayStart) / 3600000, half = h >= 12 ? 1 : 0, svgs = $('dials').querySelectorAll('svg');
+  if (svgs.length && Number(svgs[0].dataset.half) !== dialHalf()) { renderDials(); return; }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hand]'), function (el) { var k = Number(el.dataset.hand); el.style.display = k === half ? '' : 'none'; el.setAttribute('transform', 'rotate(' + ((h - half * 12) * 30) + ' 100 100)'); });
+}
+function setView(v) {
+  if (v !== 'bar' && v !== 'prev') v = 'now';
+  ls('pon.view', v); $('tlcard').classList.toggle('vclock', v !== 'bar');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (b) { b.classList.toggle('on', b.dataset.view === v); });
+  if (v !== 'bar') renderDials();
+}
+$('dials').addEventListener('click', function (ev) {
+  var svg = ev.target.closest('svg'); if (!svg || !S) return;
+  var half = Number(svg.dataset.half), r0 = svg.getBoundingClientRect(), sc = 200 / Math.min(r0.width, r0.height);
+  var x = (ev.clientX - r0.left - r0.width / 2) * sc, y = (ev.clientY - r0.top - r0.height / 2) * sc, r = Math.sqrt(x * x + y * y);
+  if (r < 32 || r > 98) return;
+  var FEED = ['breast', 'milk', 'pump'], DIA = ['pee', 'poop', 'both', 'spit', 'bath'];
+  var a = (Math.atan2(y, x) * 180 / Math.PI + 90 + 360) % 360, t = S.dayStart + (half * 12 + a / 30) * 3600000;
+  var tol = (12 / r) / (2 * Math.PI) * 12 * 3600000;
+  var ch = a / 30, tolH = tol / 3600000;
+  var find = function (types, feedMin) { return S.timeline.filter(function (e) {
+    if (types.indexOf(e.type) < 0) return false;
+    var eh = (e.t - S.dayStart) / 3600000;
+    if (Math.floor(eh / 12) !== half) return false;
+    eh -= half * 12;
+    var dh = e.end ? (e.end - e.t) / 3600000 : 0, d = Math.abs(eh - ch);
+    if (feedMin) { dh = Math.max(dh, 0.25); return ch >= eh && ch <= eh + dh; }
+    return Math.min(d, 12 - d) <= tolH || (ch >= eh - tolH && ch <= eh + dh + tolH);  // 12時をまたぐ近さも拾う
+  }); };
+  var CL = ls('pon.dial') === 'classic';
+  var hits = CL ? (r >= 60 ? find(FEED, false) : find(DIA, false)) : (r >= 56 ? find(DIA, false) : []);
+  if (!hits.length && !CL) hits = find(FEED, true);
+  if (!hits.length) return;
+  if (hits.length === 1) openEdit(hits[0].id); else openPick(hits);
+});
+function laneClick(laneId, types) {
+  $(laneId).addEventListener('click', function (ev) {
+    if (!S) return;
+    var r = this.getBoundingClientRect(), px = ev.clientX - r.left;
+    var hits = S.timeline.filter(function (e) {
+      if (types.indexOf(e.type) < 0 || (e.end || e.t) < S.dayStart) return false;
+      var a = xPct(e.t) / 100 * r.width, isF = (e.type === 'breast' || e.type === 'milk' || e.type === 'pump'), b = isF ? Math.max(e.end ? xPct(e.end) / 100 * r.width : 0, a + 0.012 * r.width) : a;
+      return px >= a - 12 && px <= b + 12;
+    });
+    if (!hits.length) return;
+    if (hits.length === 1) openEdit(hits[0].id);
+    else openPick(hits);
+  });
+}
+
+/* ───────── 集計・最近の記録 ───────── */
+function renderStats() {
+  // 直近24時間の回数（今日の0時からではなく）。前のおしっこ・うんちからの時間はそのまま（2026-11-14）
+  var now = Date.now(), from = now - 24 * 3600000, feeds = 0, ml = 0, pee = 0, poop = 0, prevEnd = -Infinity;
+  (S.recent || []).filter(function (e) { return e.t >= from && e.t <= now; }).sort(function (a, b) { return a.t - b.t; }).forEach(function (e) {
+    if (e.type === 'breast' || e.type === 'milk' || e.type === 'pump') { if (e.t - prevEnd > 30 * 60000) feeds++; prevEnd = Math.max(prevEnd, e.end || e.t); }
+    if (e.type === 'milk' || e.type === 'pump') ml += Number(e.amt) || 0;
+    if (e.type === 'pee' || e.type === 'both') pee++;
+    if (e.type === 'poop' || e.type === 'both') poop++;
+  });
+  var since = function (e) { if (!e) return '--'; var m = Math.floor((now - e.t) / 60000); return Math.floor(m / 60) + ':' + pad(m % 60); };
+  var noPoop = !S.lastPoop || now - S.lastPoop.t >= 12 * 3600000;  // 12時間うんちが出ていなければ点滅
+  var items = [
+    [feeds + '回', '授乳（24時間）'], [ml + 'ml', 'ミルク・搾乳'], [pee + '回', 'おしっこ'], [poop + '回', 'うんち', noPoop],
+    [since(S.lastPee), '前のおしっこから'], [since(S.lastPoop), '前のうんちから']
+  ];
+  $('stats').innerHTML = items.map(function (i) { return '<div class="stat' + (i[2] ? ' alert' : '') + '"><div class="v">' + i[0] + '</div><div class="k">' + i[1] + '</div></div>'; }).join('');
+}
+var CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+function renderRecent() {
+  $('err').textContent = '';
+  var ul = $('recent');
+  var keep = ul.scrollTop;
+  var today = startOfDay(Date.now()), lastDay = today, W = '日月火水木金土';
+  ul.innerHTML = S.recent.map(function (e) {
+    var day = startOfDay(e.t), sep = '';
+    if (day !== lastDay) { var dd = new Date(day); sep = '<li class="daysep"><span>' + (day === today - 86400000 ? '昨日　' : '') + (dd.getMonth() + 1) + '/' + dd.getDate() + '（' + W.charAt(dd.getDay()) + '）</span></li>'; lastDay = day; }
+    var main = e.label + (e.side ? ' ' + e.side : ''), sub = '';
+    if (e.amt !== '' && e.amt != null) sub += e.amt + (e.unit || '');
+    if (e.min) sub += (sub ? '　' : '') + e.min + '分';
+    if (e.note) sub += (sub ? '　' : '') + e.note;
+    return sep + '<li><button class="t" data-edit="' + e.id + '" data-focus="time">' + hm(e.t) + '</button><button class="n" data-edit="' + e.id + '"><span><i class="dot" style="background:' + (COLORS[e.type] || 'var(--grid3)') + '"></i>' + main + ' <span class="sub">' + sub + '</span></span>' + CHEV + '</button></li>';
+  }).join('');
+  ul.scrollTop = keep;  // 30秒ごとの更新で、見ている位置が先頭に戻らないようにする
+}
+// さいきんの記録：下へ送って15秒さわらなければ、先頭（いちばん新しい記録）へ戻す
+(function () {
+  var ul = document.getElementById('recent'), tm = null;
+  var arm = function () { clearTimeout(tm); if (ul.scrollTop > 0) tm = setTimeout(function () { if (!$('sheet').classList.contains('show')) ul.scrollTo({ top: 0, behavior: 'smooth' }); else arm(); }, 15000); };
+  ['scroll', 'touchstart', 'pointerdown', 'wheel'].forEach(function (ev) { ul.addEventListener(ev, arm, { passive: true }); });
+})();
+// 母乳のカード。最後の授乳が左右つきの母乳で、分数がまだ無く、始まりから60分以内なら「授乳中」（VER2 2026-11-26）
+function liveBreast() {
+  var now = Date.now(), f = null;
+  (S && S.recent || []).some(function (e) { if (e.type === 'breast' || e.type === 'milk' || e.type === 'pump') { f = e; return true; } return false; });
+  return f && f.type === 'breast' && f.side && !Number(f.min) && !f.end && now - f.t < 60 * 60000 ? f : null;
+}
+function renderBreast() {
+  var c = $('brCard'); if (!c) return;
+  var live = S && liveBreast(), key;
+  var last = S && (S.lastBreastSide || (S.lastSides && S.lastSides.length ? S.lastSides[S.lastSides.length - 1] : ''));
+  if (live) {
+    var other = live.side === '左' ? 'R' : 'L';
+    key = 'live' + live.id;
+    if (c.dataset.k === key) return;
+    c.classList.add('live');
+    c.innerHTML = '<div class="rt"><i class="dot" style="background:var(--breast)"></i>' + live.side + 'で授乳中<span class="rtSub">' + hm(live.t) + 'から</span></div>' +
+      '<div class="split"><button class="side sm" data-a="add" data-t="breast" data-side="' + other + '">' + SIDE[other] + 'にかえる</button><button class="side pri" data-a="end" data-t="breast">おわり</button></div>';
+  } else {
+    var sug = last === '左' ? 'R' : last === '右' ? 'L' : '';
+    key = 'idle' + sug;
+    if (c.dataset.k === key) return;
+    c.classList.remove('live');
+    c.innerHTML = '<div class="rt"><i class="dot" style="background:var(--breast)"></i>母乳<button class="nos" data-open="breast">左右なしで記録</button></div>' +
+      '<div class="split">' + ['L', 'R'].map(function (k) { return '<button class="side' + (sug === k ? ' sug' : '') + '" data-a="add" data-t="breast" data-side="' + k + '">' + SIDE[k] + (sug === k ? '<em>次はこっち</em>' : '') + '</button>'; }).join('') + '</div>';
+  }
+  c.dataset.k = key;
+}
+function renderMilkSub() {
+  var last = null; (S && S.recent || []).some(function (e) { if (e.type === 'milk' && Number(e.amt) > 0) { last = e.amt; return true; } return false; });
+  $('milkSub').textContent = last ? '前回 ' + last + 'ml' : '量を選んで記録';
+}
+function render() { renderBreast(); renderMilkSub(); renderHero(); renderTimeline(); renderStats(); renderRecent(); renderMemo(); if ($('tlcard').classList.contains('vclock')) renderDials(); }
+
+/* ───────── 記録ボタン ───────── */
+function beep() {
+  try {
+    var ac = new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1320].forEach(function (f, i) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ac.destination);
+      var t0 = ac.currentTime + i * 0.12;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.15, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+      o.start(t0); o.stop(t0 + 0.3);
+    });
+  } catch (e) {}
+}
+var toastTimer;
+function toast(msg) { var el = $('toast'); el.classList.remove('act'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600); }
+function toastAct(msg, label, fn) {
+  var el = $('toast');
+  el.innerHTML = '<span></span><button class="ta">' + label + '</button>';
+  el.firstChild.textContent = msg;
+  el.querySelector('button').onclick = function () { el.classList.remove('show', 'act'); fn(); };
+  el.classList.add('show', 'act'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show', 'act'); }, 8000);
+}
+// 記録のあとの帯（VER2）。取り消しは、この記録だけを消す（直前の別の記録は消さない）
+var AMT_TYPES = { breast: '分数を入れる', milk: '量を変える', pump: '量を変える', poop: '量を変える', both: '量を変える', spit: '量を変える', temp: '体温を直す', memo: '文を直す' };
+function toastRec(msg, id, type) {
+  var el = $('toast');
+  el.innerHTML = '<span class="tm"></span><span class="tbs"><button class="ta2" data-tr="time">時刻を直す</button>' + (AMT_TYPES[type] ? '<button class="ta2" data-tr="amt">' + AMT_TYPES[type] + '</button>' : '') + '<button class="ta2 undo" data-tr="undo">取り消す</button></span><i class="tbar"></i>';
+  el.firstChild.textContent = msg;
+  Array.prototype.forEach.call(el.querySelectorAll('[data-tr]'), function (b) {
+    b.onclick = function () {
+      el.classList.remove('show', 'act', 'rec'); clearTimeout(toastTimer);
+      if (b.dataset.tr === 'time') openEdit(id, 'time');
+      else if (b.dataset.tr === 'amt') openEdit(id);
+      else { S.recent = S.recent.filter(function (e) { return e.id !== id; }); S.timeline = S.timeline.filter(function (e) { return e.id !== id; }); render();
+        call({ a: 'del', id: id, withState: 1 }, function (r) { toast(r && r.ok ? '取り消しました' : '取り消せませんでした'); if (r && r.state) { S = r.state; render(); } else refresh(); }); }
+    };
+  });
+  el.classList.remove('rec'); void el.offsetWidth;
+  el.classList.add('show', 'act', 'rec'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show', 'act', 'rec'); }, 8000);
+}
+function act(params, openAfter) {
+  if (agoAt) params.time = iso(agoAt); else if (ago > 0) params.ago = ago;
+  params.withState = 1;
+  unlockVoice();  // ボタンを押した瞬間に読み上げを使えるようにしておく（iPadは押した操作の中でないと声が出ない）
+  toast('記録中…');
+  call(params, function (r) {
+    if (r && r.ok) { beep(); if (r.speech) setTimeout(function () { speak(r.speech); }, 300); }  // ボタンで記録したときも声で復唱（2026-11-15）
+    if (r && r.state) { S = r.state; render(); } else refresh();
+    if (r && r.ok && openAfter && r.id) { toast(r.speech); openEdit(r.id); }
+    else if (r && r.ok && params.a === 'add' && r.id) toastRec(r.speech, r.id, params.t);
+    else if (r && r.ok && params.a === 'end') { var lb = null; (S && S.recent || []).some(function (e) { if (e.type === 'breast') { lb = e; return true; } return false; }); if (lb) toastRec(r.speech, lb.id, 'breast'); else toast(r.speech); }
+    else toast(r ? r.speech : '失敗しました');
+    setAgo(0);
+  });
+}
+// 何も選んでいないとき＝いま。選んだボタンをもう一度押すと「いま」に戻る。「時刻を選ぶ」で決めた時刻はボタンに表示する
+var agoAt = null;
+function setAgo(v, at) {
+  ago = v; agoAt = at || null;
+  // 時刻ボタン（お風呂の隣）。記録すると「いま」に戻る（act の最後で setAgo(0)）。2026-11-14
+  $('agoBtn').classList.toggle('on', v > 0);
+  $('agoV').textContent = agoAt ? hm(agoAt) : v > 0 ? v + '分前' : 'いま';
+}
+var AGO_CHOICES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+function openAgoMenu() {
+  var h = '<div class="ph"><h3>記録する時刻</h3><button class="x" data-close>閉じる</button></div><div class="label">次に押すボタンを、何分前で記録するか。記録したら「いま」に戻ります</div><div class="agoGrid">';
+  h += '<button class="wide' + (!(ago > 0) ? ' on' : '') + '" data-agom="0">いま</button>';
+  AGO_CHOICES.forEach(function (m) { h += '<button class="' + (!agoAt && ago === m ? 'on' : '') + '" data-agom="' + m + '">' + (m >= 60 && m % 60 === 0 ? (m / 60) + '時間前' : m >= 60 ? '1時間' + (m - 60) + '分前' : m + '分前') + '</button>'; });
+  h += '<button class="wide' + (agoAt ? ' on' : '') + '" id="agoPick">' + (agoAt ? hm(agoAt) + '（時刻を選び直す）' : '時刻を選ぶ…') + '</button></div>';
+  openSheet(h);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-agom]'), function (b) { b.onclick = function () { var m = Number(b.dataset.agom); closeSheet(); setAgo(m); if (m > 0) toast(b.textContent + ' で記録します。ボタンを押してください'); }; });
+  $('agoPick').onclick = openAgoPick;
+}
+function openAgoPick() {
+  pickTime({ title: '記録する時刻', hint: '次に押すボタンを、この時刻で記録します', value: Date.now(), max: Date.now(),
+    onOk: function (t) { var m = Math.round((Date.now() - t) / 60000); if (m < 1) { toast('いまより前の時刻を選んでください'); return; } closeSheet(); setAgo(m, t); toast(hm(t) + ' で記録します。ボタンを押してください'); } });
+}
+
+/* ───────── シート共通 ───────── */
+function openSheet(html, wide) { $('panel').className = 'panel' + (wide ? ' wide' : ''); $('panel').innerHTML = html; $('sheet').classList.add('show'); }
+function closeSheet() { $('sheet').classList.remove('show'); ED = null; }
+$('sheet').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
+
+function makeWheel(el, items, selIdx, onChange, H) {
+  H = H || 52;
+  var pad88 = '<div class="pad"></div>';
+  el.innerHTML = pad88 + items.map(function (it, i) { return '<div class="it" data-i="' + i + '">' + it.label + '</div>'; }).join('') + pad88;
+  var timer;
+  el.scrollTop = selIdx * H;
+  el.addEventListener('scroll', function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { var i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / H))); onChange(items[i].v, i); }, 90);
+  });
+  el.addEventListener('click', function (e) { var it = e.target.closest('.it'); if (it) el.scrollTo({ top: Number(it.dataset.i) * H, behavior: 'smooth' }); });
+}
+function range(a, b, step, fmt) { var o = []; for (var v = a; v <= b; v += step) o.push({ v: v, label: fmt ? fmt(v) : String(v) }); return o; }
+
+/* 授乳間隔 */
+function openInterval() {
+  var cur = S ? S.notifyMin : 180, val = cur;
+  openSheet('<div class="ph"><h3>授乳間隔</h3><button class="x" data-close>閉じる</button></div><div class="label">前の授乳の開始から、次の授乳までの間隔（10分きざみ）</div><div class="wheels" style="margin-top:6px"><div class="band"></div><div class="wheel" id="wIv" style="width:160px"></div></div>' + (S && S.lastFeed ? '<div class="rowl"><span class="k">次回授乳だけ間隔を変える</span><button class="v" id="ivOnce">' + ivTxt(Math.round((nextFeedMs() - (S.feedSessionStart || S.lastFeed.t)) / 60000)) + '（' + hm(nextFeedMs()) + '）' + (S.nextOnce ? '今回だけ' : '') + '　›</button></div>' : '') + '<div class="acts"><button class="btn" data-close>キャンセル</button><button class="btn pri" id="ivSave">決定</button></div>');
+  if ($('ivOnce')) $('ivOnce').onclick = openNextOnce;
+  // お風呂のあとは次の授乳を早める（家族で共通・すぐ保存）
+  var bs = (S && S.bathShort) || { on: false, min: 30 };
+  $('ivSave').closest('.acts').insertAdjacentHTML('beforebegin', '<div class="label" style="margin-top:14px">お風呂を記録したら、次の授乳だけ早める</div><div class="segc" id="bsOn"><button data-bs="0" class="' + (bs.on ? '' : 'on') + '">しない</button><button data-bs="1" class="' + (bs.on ? 'on' : '') + '">早める</button></div><div class="stepper" id="bsStep" style="' + (bs.on ? '' : 'opacity:.4') + '"><button id="bsM">−</button><div class="val" style="font-size:28px"><span id="bsV">' + bs.min + '</span><small>分 早める</small></div><button id="bsP">＋</button></div><div class="note2">お風呂のあとの授乳を記録すると、いつもの間隔に戻ります。帯の終わりはそのままで、早めた分だけ帯がのびます。</div>');
+  var bsSave = function () {
+    if (S) { S.bathShort = { on: bs.on, min: bs.min }; }
+    $('bsStep').style.opacity = bs.on ? '' : '.4';
+    call({ a: 'set', k: 'bathshort', on: bs.on ? 1 : 0, min: bs.min, withState: 1 }, function (r) { if (r && r.state) { S = r.state; render(); } else if (!(r && r.ok)) toast('保存できませんでした'); });
+  };
+  $('bsOn').onclick = function (ev) { var x = ev.target.closest('[data-bs]'); if (!x) return; bs.on = x.dataset.bs === '1'; Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === x); }); bsSave(); };
+  var bsStep = function (d) { bs.min = Math.max(10, Math.min(120, bs.min + d)); $('bsV').textContent = bs.min; bsSave(); };
+  $('bsM').onclick = function () { bsStep(-10); };
+  $('bsP').onclick = function () { bsStep(10); };
+  var items = range(30, 360, 10, ivTxt);
+  makeWheel($('wIv'), items, Math.max(0, items.findIndex(function (i) { return i.v === cur; })), function (v) { val = v; });
+  $('ivSave').onclick = function () {
+    closeSheet();
+    if (S) { S.notifyMin = val; render(); }
+    call({ a: 'set', k: 'interval', min: val, withState: 1 }, function (r) { toast(r && r.ok ? '授乳間隔を ' + ivTxt(val) + ' にしました' : '保存できませんでした'); if (r && r.state) { S = r.state; render(); } });
+  };
+}
+
+/* 成長（体重・身長） */
+function fmtG(kind, v) { var g = GROW[kind]; return (g.dec ? Number(v).toFixed(g.dec) : String(Math.round(Number(v))).replace(/\B(?=(\d{3})+$)/g, ',')) + g.unit; }
+function md(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); }
+function growthChart(data, kind) {
+  if (data.length < 2) return '<div class="note2" style="margin:10px 0">2回以上はかると、ここにグラフが出ます</div>';
+  var W = 340, H = 176, L = 46, R = 18, T = 24, B = 32, g = GROW[kind];
+  var vs = data.map(function (e) { return Number(e.amt); }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs), sp = (mx - mn) || 1;
+  mn -= sp * 0.15; mx += sp * 0.15;
+  var t0 = data[0].t, t1 = data[data.length - 1].t, span = Math.max(1, t1 - t0), n = data.length, step = Math.ceil(n / 6);
+  var X = function (t) { return L + (t - t0) / span * (W - L - R); };
+  var Y = function (v) { return T + (mx - v) / (mx - mn) * (H - T - B); };
+  var num = function (v) { return g.dec ? Number(v).toFixed(g.dec) : String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ','); };
+  var o = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;margin:8px 0 2px">';
+  for (var k = 0; k < 3; k++) {
+    var gv = mn + (mx - mn) * (0.1 + 0.4 * k), gy = Y(gv);
+    o += '<line x1="' + L + '" y1="' + gy.toFixed(1) + '" x2="' + (W - R) + '" y2="' + gy.toFixed(1) + '" style="stroke:var(--line)" stroke-width="1"/><text x="' + (L - 6) + '" y="' + (gy + 3.5).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:var(--sub)">' + num(g.dec ? gv : Math.round(gv / 10) * 10) + '</text>';
+  }
+  o += '<line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - R) + '" y2="' + (H - B) + '" style="stroke:var(--grid3)" stroke-width="1"/>';
+  o += '<polyline points="' + data.map(function (e) { return X(e.t).toFixed(1) + ',' + Y(Number(e.amt)).toFixed(1); }).join(' ') + '" fill="none" style="stroke:var(--breast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
+  var lastLabelX = -99;
+  data.forEach(function (e, i) {
+    var x = X(e.t), y = Y(Number(e.amt)), isLast = i === n - 1, show = isLast || ((n - 1 - i) % step === 0 && X(t1) - x > 34);
+    o += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (show ? 3.6 : 2.4) + '" style="fill:var(--breast);stroke:var(--sheet)" stroke-width="1.5"/>';
+    if (!show || x - lastLabelX < 34 && !isLast) return;
+    lastLabelX = x;
+    var anchor = x > W - R - 20 ? 'end' : x < L + 16 ? 'start' : 'middle';
+    o += '<line x1="' + x.toFixed(1) + '" y1="' + (H - B) + '" x2="' + x.toFixed(1) + '" y2="' + (H - B + 4) + '" style="stroke:var(--grid3)" stroke-width="1"/>';
+    o += '<text x="' + x.toFixed(1) + '" y="' + (H - B + 16) + '" font-size="10.5" text-anchor="' + anchor + '" style="fill:var(--sub)">' + md(e.t) + '</text>';
+    o += '<text x="' + x.toFixed(1) + '" y="' + (y - 8).toFixed(1) + '" font-size="' + (isLast ? 12 : 10.5) + '" font-weight="' + (isLast ? 700 : 500) + '" text-anchor="' + anchor + '" style="fill:' + (isLast ? 'var(--ink)' : 'var(--sub)') + '">' + num(e.amt) + '</text>';
+  });
+  return o + '</svg>';
+}
+/* 平成22年 乳幼児身体発育調査（厚労省）男の子の3・50・97パーセンタイル。[月齢, 3%, 50%, 97%]。体重はg、身長はcm。
+   「1〜2月未満」などの区間の値は、その真ん中（1.5か月）に置いている */
+var STD_GROW = {
+  weight: [[0, 2100, 3000, 3760], [1, 3000, 4130, 5170], [1.5, 3530, 4790, 5960], [2.5, 4410, 5840, 7180], [3.5, 5120, 6630, 8070], [4.5, 5670, 7220, 8720], [5.5, 6100, 7660, 9200], [6.5, 6440, 8010, 9600], [7.5, 6730, 8300, 9930], [8.5, 6960, 8530, 10220], [9.5, 7160, 8730, 10470], [10.5, 7340, 8910, 10700], [11.5, 7510, 9090, 10920], [12.5, 7680, 9280, 11130]],
+  height: [[0, 44.0, 49.0, 52.6], [1, 48.7, 53.5, 57.4], [1.5, 50.9, 55.6, 59.6], [2.5, 54.5, 59.1, 63.2], [3.5, 57.5, 62.0, 66.1], [4.5, 59.9, 64.3, 68.5], [5.5, 61.9, 66.2, 70.4], [6.5, 63.6, 67.9, 72.1], [7.5, 65.0, 69.3, 73.6], [8.5, 66.3, 70.6, 75.0], [9.5, 67.4, 71.8, 76.2], [10.5, 68.4, 72.9, 77.4], [11.5, 69.4, 73.9, 78.5], [12.5, 70.3, 74.9, 79.6]]
+};
+function stdAt(k, mo) {
+  var tb = STD_GROW[k], i = 1;
+  while (i < tb.length - 1 && tb[i][0] < mo) i++;
+  var a = tb[i - 1], b = tb[i], r = Math.max(0, Math.min(1, (mo - a[0]) / (b[0] - a[0])));
+  return [1, 2, 3].map(function (j) { return a[j] + (b[j] - a[j]) * r; });
+}
+/* 成長グラフ（VER2）：選んだ1種類だけ。背景に平均の帯（3〜97%）と真ん中の点線。目盛りは切りのいい数字。range: m＝直近1か月、q＝生まれてから3か月、y＝1年 */
+function growthDual(kind, range) {
+  var W = 340, H = 200, L = 46, Rr = 14, T = 16, B = 28, now = Date.now(), DAY = 86400000, MO = 30.4375 * DAY;
+  var birth = S && S.child ? S.child.birth : now - 30 * DAY;
+  var t0, t1, ticks = [];
+  if (range === 'y' || range === 'q') {
+    var nm = range === 'y' ? 12 : 3, stp = range === 'y' ? 2 : 1;
+    t0 = birth; t1 = birth + nm * MO;
+    for (var mo = 0; mo <= nm; mo += stp) ticks.push([birth + mo * MO, mo === 0 ? '誕生' : mo + 'か月']);
+  } else {
+    t1 = now + DAY; t0 = Math.max(birth - DAY, t1 - 31 * DAY);
+    for (var tt = t1 - DAY; tt >= t0; tt -= 7 * DAY) ticks.push([tt, md(tt)]);
+  }
+  var g = GROW[kind], data = ((kind === 'weight' ? S && S.growth : S && S.growthH) || []).filter(function (e) { return e.t >= t0 && e.t <= t1; }).sort(function (a, b) { return a.t - b.t; });
+  var color = kind === 'weight' ? 'var(--breast)' : 'var(--pee)';
+  var X = function (t) { return L + (t - t0) / (t1 - t0) * (W - L - Rr); };
+  var band = [], sa = Math.max(t0, birth);
+  for (var si = 0; si <= 40; si++) { var st = sa + (t1 - sa) * si / 40; band.push([st, stdAt(kind, (st - birth) / MO)]); }
+  var vs = data.map(function (e) { return Number(e.amt); });
+  // 1か月表示は記録の近くだけ見せる（帯は記録の範囲に合わせて切る）。3か月・1年は帯が全部入る範囲
+  var bv = []; band.forEach(function (p) { if (range !== 'm' || !vs.length) bv.push(p[1][0], p[1][2]); else bv.push(p[1][1]); });
+  var all = vs.concat(bv), mn = Math.min.apply(null, all), mx = Math.max.apply(null, all);
+  var steps = kind === 'weight' ? [100, 200, 250, 500, 1000, 2000] : [0.5, 1, 2, 5, 10], step = steps[steps.length - 1];
+  for (var k = 0; k < steps.length; k++) { if (Math.ceil(mx / steps[k]) - Math.floor(mn / steps[k]) <= 5) { step = steps[k]; break; } }
+  var lo = Math.floor(mn / step) * step, hi = Math.ceil(mx / step) * step; if (hi === lo) hi = lo + step;
+  var Y = function (v) { return T + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * (H - T - B); };
+  var lbl = function (v) { return kind === 'weight' ? (step >= 500 ? (v / 1000) + 'kg' : String(v).replace(/\B(?=(\d{3})+$)/g, ',') + 'g') : (step < 1 ? v.toFixed(1) : v) + 'cm'; };
+  var num = function (v) { return g.dec ? Number(v).toFixed(g.dec) : String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ','); };
+  var o = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;margin:6px 0 2px">';
+  o += '<defs><clipPath id="gClip"><rect x="' + L + '" y="' + T + '" width="' + (W - L - Rr) + '" height="' + (H - T - B) + '"/></clipPath></defs>';
+  for (var v = lo; v <= hi + 1e-9; v += step) { var gy = Y(v); o += '<line x1="' + L + '" y1="' + gy.toFixed(1) + '" x2="' + (W - Rr) + '" y2="' + gy.toFixed(1) + '" style="stroke:var(--line)" stroke-width="1"/><text x="' + (L - 6) + '" y="' + (gy + 3.5).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:var(--sub)" font-weight="600">' + lbl(Math.round(v * 10) / 10) + '</text>'; }
+  ticks.forEach(function (tk) { var x = X(tk[0]); if (x < L - 1 || x > W - Rr + 1) return; o += '<line x1="' + x.toFixed(1) + '" y1="' + T + '" x2="' + x.toFixed(1) + '" y2="' + (H - B + 4) + '" style="stroke:var(--grid1)" stroke-width="1"/><text x="' + x.toFixed(1) + '" y="' + (H - B + 16) + '" font-size="10" text-anchor="middle" style="fill:var(--sub)">' + tk[1] + '</text>'; });
+  var up = band.map(function (p) { return X(p[0]).toFixed(1) + ',' + Y(p[1][2]).toFixed(1); }), dn = band.map(function (p) { return X(p[0]).toFixed(1) + ',' + Y(p[1][0]).toFixed(1); }).reverse();
+  o += '<g clip-path="url(#gClip)"><polygon points="' + up.concat(dn).join(' ') + '" style="fill:' + color + '" opacity=".15"/>';
+  o += '<polyline points="' + band.map(function (p) { return X(p[0]).toFixed(1) + ',' + Y(p[1][1]).toFixed(1); }).join(' ') + '" fill="none" style="stroke:' + color + '" stroke-width="1.2" stroke-dasharray="4 4" opacity=".6"/></g>';
+  if (now > t0 && now < t1) { var xn = X(now); o += '<line x1="' + xn.toFixed(1) + '" y1="' + T + '" x2="' + xn.toFixed(1) + '" y2="' + (H - B) + '" stroke="var(--alert)" stroke-width="1" stroke-dasharray="3 3" opacity=".5"/>'; }
+  if (!data.length) return o + '<text x="' + ((L + W - Rr) / 2) + '" y="' + (H / 2) + '" font-size="12" text-anchor="middle" style="fill:var(--sub)">この期間の記録はまだありません</text></svg>';
+  if (data.length > 1) o += '<polyline points="' + data.map(function (e) { return X(e.t).toFixed(1) + ',' + Y(Number(e.amt)).toFixed(1); }).join(' ') + '" fill="none" style="stroke:' + color + ';filter:brightness(.8)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+  data.forEach(function (e, i) {
+    var x = X(e.t), y = Y(Number(e.amt)), last = i === data.length - 1;
+    o += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (last ? 4 : 2.8) + '" style="fill:' + color + ';stroke:var(--sheet);filter:brightness(.8)" stroke-width="1.4"/>';
+    if (last) o += '<text x="' + (x > W - Rr - 40 ? x - 7 : x + 7).toFixed(1) + '" y="' + (y - 8).toFixed(1) + '" font-size="12" font-weight="700" text-anchor="' + (x > W - Rr - 40 ? 'end' : 'start') + '" style="fill:var(--ink)">' + num(e.amt) + g.unit + '</text>';
+  });
+  return o + '</svg>';
+}
+function growthBlock(kind) {
+  var rg = ls('pon.grange'); if (rg !== 'm' && rg !== 'y') rg = 'q';
+  return '<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px"><div class="segc gr" id="gRange"><button data-gr="m" class="' + (rg === 'm' ? 'on' : '') + '">1か月</button><button data-gr="q" class="' + (rg === 'q' ? 'on' : '') + '">3か月</button><button data-gr="y" class="' + (rg === 'y' ? 'on' : '') + '">1年</button></div></div><div id="gChart">' + growthDual(kind, rg) + '</div><div class="note2" style="margin-top:2px">うすい帯＝男の子の94%が入る範囲、点線＝真ん中（厚労省 平成22年調査）</div>';
+}
+function bindGrowthRange(kind) {
+  Array.prototype.forEach.call(document.querySelectorAll('#gRange [data-gr]'), function (b) {
+    b.onclick = function () { ls('pon.grange', b.dataset.gr); Array.prototype.forEach.call(document.querySelectorAll('#gRange [data-gr]'), function (x) { x.classList.toggle('on', x === b); }); $('gChart').innerHTML = growthDual(kind, b.dataset.gr); };
+  });
+}
+function openGrowth(kind) {
+  var g = GROW[kind], data = ((kind === 'weight' ? S && S.growth : S && S.growthH) || []).slice().sort(function (a, b) { return a.t - b.t; });
+  var last = data.length ? data[data.length - 1] : null, prev = data.length > 1 ? data[data.length - 2] : null;
+  var val = last ? Number(last.amt) : g.def;
+  var sum = last ? '<div style="display:flex;align-items:baseline;gap:10px;margin:6px 0 0"><span style="font-size:30px;font-weight:700;font-variant-numeric:tabular-nums">' + fmtG(kind, last.amt) + '</span><span class="sub" style="color:var(--sub);font-size:13.5px;font-weight:600">' + md(last.t) + (prev ? '　前回より ' + (last.amt - prev.amt >= 0 ? '+' : '−') + fmtG(kind, Math.abs(last.amt - prev.amt)) : '') + '</span></div>' + (data.length > 2 ? '<div class="label" style="margin-top:2px">最初（' + md(data[0].t) + '）から ' + (last.amt - data[0].amt >= 0 ? '+' : '−') + fmtG(kind, Math.abs(last.amt - data[0].amt)) + '（' + Math.round((last.t - data[0].t) / 86400000) + '日）</div>' : '') : '<div class="note2" style="margin:8px 0">まだ記録がありません</div>';
+  var hist = data.slice().reverse().slice(0, 6).map(function (e) { return '<button data-edit="' + e.id + '"><span>' + md(e.t) + '　' + hm(e.t) + '　' + fmtG(kind, e.amt) + '</span>' + CHEV + '</button>'; }).join('');
+  openSheet('<div class="ph"><h3>成長の記録</h3><button class="x" data-close>閉じる</button></div>' +
+    '<div class="segc"><button id="gk1" class="' + (kind === 'weight' ? 'on' : '') + '">体重</button><button id="gk2" class="' + (kind === 'height' ? 'on' : '') + '">身長</button></div>' +
+    sum + likeHtml(kind, data) + growthBlock(kind) +
+    '<div class="acts" style="margin-top:10px"><button class="btn pri" id="gSave">いま測った' + g.label + 'を記録する</button></div>' +
+    (hist ? '<div class="label" style="margin-top:12px">これまで　<span style="font-weight:500">タップで直せます</span></div><div class="pick">' + hist + '</div>' : ''));
+  bindLike(kind, data); bindGrowthRange(kind);
+  $('gk1').onclick = function () { openGrowth('weight'); };
+  $('gk2').onclick = function () { openGrowth('height'); };
+  $('gSave').onclick = function () { openGrowthInput(kind, val); };
+}
+/* 体重・身長の入力：大きいスクロール窓2つ（体重は kg と g、身長は cm と 小数）。2026-11-14 */
+function openGrowthInput(kind, cur) {
+  var g = GROW[kind], a, b, ia, ib, A, B;
+  if (kind === 'weight') {
+    cur = Math.round(cur / 10) * 10; a = Math.floor(cur / 1000); b = cur % 1000;
+    A = range(1, 15, 1); B = range(0, 990, 10, function (v) { return ('00' + v).slice(-3); });
+  } else {
+    cur = Math.round(cur * 10) / 10; a = Math.floor(cur); b = Math.round((cur - a) * 10);
+    A = range(35, 120, 1); B = range(0, 9, 1);
+  }
+  ia = Math.max(0, A.findIndex(function (x) { return x.v === a; })); ib = Math.max(0, B.findIndex(function (x) { return x.v === b; }));
+  a = A[ia].v; b = B[ib].v;
+  var mid = kind === 'weight' ? '<span class="unitl">kg</span>' : '<span class="unitl">.</span>', tail = kind === 'weight' ? '<span class="unitl">g</span>' : '<span class="unitl">cm</span>';
+  openSheet('<div class="ph"><h3>いま測った' + g.label + '</h3><button class="x" id="giBack">戻る</button></div><div class="label">上下にスクロールして選ぶ（いまは ' + fmtG(kind, cur) + '）</div><div class="wheels" style="margin-top:6px"><div class="band huge"></div><div class="wheel huge" id="giA"></div>' + mid + '<div class="wheel huge" id="giB"></div>' + tail + '</div><div class="acts"><button class="btn" id="giCancel">キャンセル</button><button class="btn pri" id="giSave">記録する</button></div>');
+  makeWheel($('giA'), A, ia, function (v) { a = v; }, 80);
+  makeWheel($('giB'), B, ib, function (v) { b = v; }, 80);
+  $('giBack').onclick = $('giCancel').onclick = function () { openGrowth(kind); };
+  $('giSave').onclick = function () {
+    var v = kind === 'weight' ? a * 1000 + b : Math.round((a + b / 10) * 10) / 10;
+    if (!(v > 0)) { toast('数字を入れてください'); return; }
+    closeSheet(); act({ a: 'add', t: kind, amt: v });
+  };
+}
+
+/* 声の例 */
+var VOICE_ASK = [['前うんち出たのいつだっけ', '最後のうんちの時間'], ['さっきおしっこ出たのいつだっけ', '最後のおしっこの時間'], ['前の授乳いつだっけ', '最後の授乳の時間'], ['次の授乳いつだっけ', '次の授乳の時間と、あと何分'], ['次はどっち', '次に飲ませる側'], ['今日のまとめ', '今日の回数と量'], ['教えて', '「何を知りたい？」と聞かれて、自由に聞く']];
+var VOICE_EX = [
+  ['母乳 左', '左から飲み始めたとき'], ['母乳 右', '右から飲み始めたとき'], ['母乳', '左右を言わずに記録'], ['おっぱい終わり', '開始からの分数を自動で記録'],
+  ['ミルク', '「何ミリ？」と聞かれたら「100」'], ['搾乳', '「何ミリ？」と聞かれたら数字で答える'],
+  ['おしっこ', ''], ['うんち', ''], ['両方', 'おしっことうんちを1回で'], ['さっきの取り消し', '直前の記録を消す']
+];
+function openVoiceHelp() {
+  openSheet('<div class="ph"><h3>声の例</h3><button class="x" data-close>閉じる</button></div><div class="label">「Hey Siri、」のあとに言います</div><ul class="vlist">' +
+    VOICE_EX.map(function (x) { return '<li><span class="p">' + x[0] + '</span><span class="d">' + x[1] + '</span></li>'; }).join('') +
+    '</ul><div class="label" style="margin-top:12px">聞く（声で教えてくれます）</div><ul class="vlist">' + VOICE_ASK.map(function (x) { return '<li><span class="p">' + x[0] + '</span><span class="d">' + x[1] + '</span></li>'; }).join('') + '</ul><div class="note2">ほかに「うんちとおしっこ」「寝た」「起きた」も使えます。「Hey Siri」を言わずに、自分で決めた言葉で動かす設定もできます。</div><div class="acts"><button class="btn" id="testVoice">声を試す</button><button class="btn pri" data-close>閉じる</button></div>');
+  $('testVoice').onclick = function () { unlockVoice(); audioCtx(); playClip(S && S.announceText || 'もうすぐミルクの時間です', SND.vol / 100); };
+}
+
+/* 記録の編集 */
+function findEv(id) { var f = null; (S.recent.concat(S.timeline, S.growth || [], S.growthH || [], HIST)).forEach(function (e) { if (e.id === id && !f) f = e; }); return f; }
+function openPick(list) {
+  openSheet('<div class="ph"><h3>どの記録？</h3><button class="x" data-close>閉じる</button></div><div class="pick">' + list.map(function (e) { return '<button data-edit="' + e.id + '"><span>' + hm(e.t) + '　' + evText(e) + '</span>' + CHEV + '</button>'; }).join('') + '</div>');
+}
+function breastSession(id) {
+  var all = {}; S.recent.concat(S.timeline).forEach(function (e) { if (e.type === 'breast') all[e.id] = e; });
+  var arr = Object.keys(all).map(function (k) { return all[k]; }).sort(function (a, b) { return a.t - b.t; });
+  var i = -1; arr.forEach(function (e, k) { if (e.id === id) i = k; });
+  if (i < 0) return null;
+  var lo = i, hi = i, G = 30 * 60000;
+  while (lo > 0 && arr[lo].t - (arr[lo - 1].end || arr[lo - 1].t) <= G) lo--;
+  while (hi < arr.length - 1 && arr[hi + 1].t - (arr[hi].end || arr[hi].t) <= G) hi++;
+  return arr.slice(lo, hi + 1);
+}
+function openEdit(id, focus) {
+  var e = findEv(id); if (!e) return;
+  ED = { id: id, orig: e, type: e.type, side: SIDE_REV(e.side), min: Number(e.min) || 0, amt: Number(e.amt) || 0, note: e.note || '', t: e.t, direct: focus === 'time', l: 0, r: 0, first: 'L' };
+  if (e.type === 'breast') {
+    var ss = breastSession(id) || [e], fs = null;
+    ss.forEach(function (x) { if (x.side === '左') ED.l += Number(x.min) || 0; if (x.side === '右') ED.r += Number(x.min) || 0; if (!fs && x.side) fs = x.side === '右' ? 'R' : 'L'; });
+    ED.first = fs || 'L'; ED.t = ss[0].t; ED.t0 = ss[0].t; ED.sess = true;
+  }
+  if (focus === 'time') drawTime(); else drawContent();
+}
+function SIDE_REV(s) { return s === '左' ? 'L' : s === '右' ? 'R' : ''; }
+function drawContent() {
+  var d = ED, types = [['breast', '母乳'], ['milk', 'ミルク'], ['pump', '搾乳'], ['pee', 'おしっこ'], ['poop', 'うんち'], ['both', '両方'], ['spit', '吐き戻し'], ['bath', 'お風呂']];
+  var h = '<div class="ph"><h3>記録を直す</h3><button class="x" data-close>閉じる</button></div>';
+  if (d.type === 'memo' || d.type === 'moment') {
+    h += '<input class="noteIn" id="noteIn" value="" placeholder="メモ">';
+  } else if (GROW[d.type]) {
+    var gw = GROW[d.type];
+    h += '<div class="label">' + gw.label + '</div><div class="stepper"><button data-st="amt" data-d="-' + gw.step + '">−</button><div class="val"><span id="vAmt">' + d.amt + '</span><small>' + gw.unit + '</small></div><button data-st="amt" data-d="' + gw.step + '">＋</button></div>';
+    h += '<div class="quick"><button data-st="amt" data-d="-' + gw.big + '">−' + gw.big + '</button><button data-st="amt" data-d="' + gw.big + '">＋' + gw.big + '</button></div>';
+  } else {
+    h += '<div class="segc" id="typeSeg">' + types.map(function (t) { return '<button data-ty="' + t[0] + '" class="' + (d.type === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    if (d.type === 'breast') {
+      h += '<div class="label">授乳した時間（スクロールで選びます）</div><div class="wheels"><div class="wc"><div class="wl">左</div><div class="bandc"></div><div class="wheel big" id="wL"></div></div><div class="wc"><div class="wl">右</div><div class="bandc"></div><div class="wheel big" id="wR"></div></div></div>';
+      h += '<div class="label" style="margin-top:6px">先に飲んだ側</div><div class="segc" id="firstSeg"><button data-fs="L" class="' + (d.first === 'L' ? 'on' : '') + '">左が先</button><button data-fs="R" class="' + (d.first === 'R' ? 'on' : '') + '">右が先</button></div>';
+      h += '<div class="label" style="margin-top:10px">時間を入れずに記録</div><div class="quick" id="onlySeg"><button data-only="L" style="min-height:56px;font-size:19px">左だけ</button><button data-only="R" style="min-height:56px;font-size:19px">右だけ</button></div>';
+    }
+    if (d.type === 'spit') h += '<div class="label">量</div>' + spitSeg(d.note, 'spSeg');
+    if (d.type === 'poop' || d.type === 'both') h += '<div class="label">うんちの量</div>' + poopSeg(d.note, 'ppSeg');
+    if (d.type === 'milk' || d.type === 'pump') {
+      h += '<div class="label">量</div><div class="stepper"><button data-st="amt" data-d="-10">−</button><div class="val"><span id="vAmt">' + d.amt + '</span><small>ml</small></div><button data-st="amt" data-d="10">＋</button></div><div class="quick">' + [20, 40, 60, 80, 100, 120].map(function (m) { return '<button data-qa="' + m + '">' + m + '</button>'; }).join('') + '</div>';
+    }
+  }
+  h += '<div class="rowl"><span class="k">' + (d.type === 'breast' ? '開始時刻' : '時刻') + '</span><button class="v" id="timeRow">' + hm(d.t) + (startOfDay(d.t) !== startOfDay(Date.now()) ? '（' + (new Date(d.t).getMonth() + 1) + '/' + new Date(d.t).getDate() + '）' : '') + '　›</button></div>';
+  h += '<div class="acts"><button class="btn dng" id="edDel">消す</button><button class="btn" data-close>キャンセル</button><button class="btn pri" id="edSave">保存</button></div>';
+  openSheet(h, d.type === 'breast');
+  if (d.type === 'memo' || d.type === 'moment') $('noteIn').value = d.note;
+  if (d.type === 'breast') {
+    var items = range(0, 60, 1, function (v) { return v ? v + '分' : 'なし'; });
+    makeWheel($('wL'), items, d.l, function (v) { d.l = v; }, 60);
+    makeWheel($('wR'), items, d.r, function (v) { d.r = v; }, 60);
+  }
+}
+/* 時刻を選ぶ窓。ここだけ（記録の時刻・記録する時刻・追加・撮影時刻で同じ見た目と操作）2026-11-17 */
+function pickTime(o) {
+  var v = new Date(o.value), hh = v.getHours(), mm = v.getMinutes(), base = startOfDay(o.value), today = startOfDay(Date.now());
+  var lbl = function () { var x = new Date(base); return (base === today ? '今日 ' : '') + (x.getMonth() + 1) + '月' + x.getDate() + '日'; };
+  var day = o.dayless ? '' : '<div class="daystep"><button id="ptP" aria-label="前の日">‹</button><span id="ptL">' + lbl() + '</span><button id="ptN" aria-label="次の日">›</button></div>';
+  openSheet('<div class="ph"><h3>' + (o.title || '時刻') + '</h3><button class="x" data-close>閉じる</button></div>' + (o.hint ? '<div class="label">' + o.hint + '</div>' : '') + day +
+    '<div class="wheels"><div class="band"></div><div class="wheel" id="ptH"></div><span class="colon">:</span><div class="wheel" id="ptM"></div></div>' +
+    '<div class="acts"><button class="btn" id="ptBack">' + (o.backLabel || 'キャンセル') + '</button><button class="btn pri" id="ptOk">決定</button></div>');
+  makeWheel($('ptH'), range(0, 23, 1, function (x) { return x; }), hh, function (x) { hh = x; });
+  makeWheel($('ptM'), range(0, 59, 1, function (x) { return pad(x); }), mm, function (x) { mm = x; });
+  if (!o.dayless) {
+    $('ptP').onclick = function () { base -= 86400000; $('ptL').textContent = lbl(); };
+    $('ptN').onclick = function () { if (base < today) { base += 86400000; $('ptL').textContent = lbl(); } };
+  }
+  $('ptBack').onclick = function () { if (o.onBack) o.onBack(); else closeSheet(); };
+  $('ptOk').onclick = function () {
+    var x = new Date(base); x.setHours(hh, mm, 0, 0); var t = x.getTime();
+    if (o.max && t > o.max) { toast('いまより先の時刻は選べません'); return; }
+    o.onOk(t);
+  };
+}
+function drawTime() {
+  var d = ED;
+  pickTime({ title: '時刻を直す', value: d.t, backLabel: d.direct ? 'キャンセル' : '戻る', onBack: d.direct ? null : drawContent,
+    onOk: function (t) { d.t = t; if (d.direct) saveEdit(true); else drawContent(); } });
+}
+function saveEdit(timeOnly) {
+  var d = ED, o = d.orig, p = { a: 'edit', id: d.id, withState: 1 }, patch = {};
+  if (o.type === 'breast' && d.type === 'breast' && d.sess) {
+    var bp = { a: 'breastset', id: d.id, l: timeOnly ? d.l : d.l, r: d.r, first: d.first, withState: 1 };
+    if (d.t !== d.t0) bp.time = iso(d.t);
+    closeSheet(); toast('直しています…');
+    call(bp, function (r) { toast(r && r.ok ? '直しました' : '直せませんでした'); if (r && r.state) { S = r.state; render(); } else refresh(); });
+    return;
+  }
+  if (d.t !== o.t) { p.time = iso(d.t); patch.t = d.t; }
+  if (!timeOnly) {
+    if (d.type !== o.type) { p.type = d.type; patch.type = d.type; patch.label = TYPE_LABEL[d.type]; }
+    if (d.type === 'breast') {
+      p.side = d.side; patch.side = SIDE[d.side] || ''; p.min = d.min; patch.min = d.min || '';
+    }
+    if (d.type === 'milk' || d.type === 'pump') { p.amt = d.amt; patch.amt = d.amt; patch.unit = 'ml'; }
+    if (GROW[d.type]) { p.amt = d.amt; patch.amt = d.amt; patch.unit = GROW[d.type].unit; }
+    if (d.type === 'memo' || d.type === 'moment') { d.note = $('noteIn').value; p.note = d.note; patch.note = d.note; }
+    if ((d.type === 'spit' || d.type === 'poop' || d.type === 'both') && d.note !== (o.note || '')) { p.note = d.note; patch.note = d.note; }
+  }
+  var id = d.id; closeSheet();
+  // 先に画面を更新（通信は2〜3秒かかるため）
+  [S.recent, S.timeline].forEach(function (arr) { arr.forEach(function (e) { if (e.id === id) { for (var k in patch) e[k] = patch[k]; e.end = (e.type === 'breast' && e.min) ? e.t + e.min * 60000 : (e.type === 'breast' ? null : e.end); } }); });
+  S.recent.sort(function (a, b) { return b.t - a.t; });
+  render();
+  call(p, function (r) { toast(r && r.ok ? '直しました' : '直せませんでした'); if (r && r.state) { S = r.state; render(); } else refresh(); });
+}
+function deleteEdit() {
+  var id = ED.id, b = $('edDel');
+  if (b && !b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'もう一度押すと消えます'; return; }
+  closeSheet();
+  S.recent = S.recent.filter(function (e) { return e.id !== id; }); S.timeline = S.timeline.filter(function (e) { return e.id !== id; }); render();
+  call({ a: 'del', id: id, withState: 1 }, function (r) { toast(r && r.ok ? '消しました' : '消せませんでした'); if (r && r.state) { S = r.state; render(); } else refresh(); });
+}
+
+/* ───────── 声の案内（次回の5分前） ───────── */
+var VOICE = { pref: ls('pon.voice') === '1', unlocked: false };
+function jaVoice() { try { var vs = speechSynthesis.getVoices(); for (var i = 0; i < vs.length; i++) if (/^ja/i.test(vs[i].lang)) return vs[i]; } catch (e) {} return null; }
+function speak(text, vol) {
+  try { var u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; var v = jaVoice(); if (v) u.voice = v; u.rate = 1; u.volume = vol == null ? 1 : Math.max(0.05, Math.min(1, vol)); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
+function unlockVoice() { if (VOICE.unlocked) return; try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); VOICE.unlocked = true; } catch (e) {} updateVoiceBtn(); }
+function voiceStatus() { return !VOICE.pref ? 'オフ' : !VOICE.unlocked ? '画面をタップして有効に' : 'オン'; }
+function toggleVoice() {
+  VOICE.pref = !VOICE.pref; ls('pon.voice', VOICE.pref ? '1' : '0');
+  if (VOICE.pref) { VOICE.unlocked = false; unlockVoice(); audioCtx(); playClip('音声案内をオンにしました', SND.vol / 100); }
+  updateVoiceBtn();
+}
+function updateVoiceBtn() { Array.prototype.forEach.call(document.querySelectorAll('[data-voice-status]'), function (x) { x.textContent = voiceStatus(); }); }
+/* お知らせは4つ：前・ちょうど・過ぎた1・過ぎた2（それぞれオンオフ・分・大きい音）。端末ごと（2026-11-14） */
+var OVER_CH = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+function overTxt(m) { var h = Math.floor(m / 60), r = m % 60; return (h ? h + '時間' : '') + (r ? r + '分' : ''); }
+/* アラームは何個でも。各アラームは「次回授乳の時刻から何分前・後に鳴るか」（2026-11-17 作り直し） */
+var ALARM_CH = [-60, -45, -30, -20, -15, -10, -5, 0, 5, 10, 15, 20, 30, 45, 60, 75, 90, 105, 120, 150, 180];
+var ALARM_MAX = 10;
+function alarmsDef() { return [{ id: 'a1', on: true, min: -5, loud: false }, { id: 'a2', on: true, min: 0, loud: false }, { id: 'a3', on: true, min: 10, loud: false }, { id: 'a4', on: true, min: 60, loud: true }]; }
+function alarms() { try { var a = JSON.parse(ls('pon.alarms') || 'null'); if (Array.isArray(a)) return a; } catch (e) {} return alarmsDef(); }
+function saveAlarms(a) { ls('pon.alarms', JSON.stringify(a)); }
+function alarmText(al) { return al.min < 0 ? ((S && S.announceText) || 'もうすぐミルクの時間です') : al.min === 0 ? 'ミルクの時間です' : 'ミルクの時間を' + overTxt(al.min) + '過ぎています'; }
+function alarmLabel(al) { return al.min < 0 ? (-al.min) + '分前' : al.min === 0 ? '予定の時刻' : overTxt(al.min) + '過ぎ'; }
+/* 鳴らすべきアラーム（時刻が来ていて、まだ鳴らしていないもの）。2時間より前のものは鳴らさず捨てる */
+function firedList() { try { return JSON.parse(ls('pon.alarm.fired') || '[]'); } catch (e) { return []; } }
+function markFired(key) { var f = firedList(); if (f.indexOf(key) < 0) f.push(key); ls('pon.alarm.fired', JSON.stringify(f.slice(-80))); }
+function alarmDue(now) {
+  var out = [], fired = firedList();
+  if (!S || !S.nextFeedAt) return out;
+  alarms().forEach(function (al) {
+    if (!al.on) return;
+    var T = S.nextFeedAt + al.min * 60000, key = S.nextFeedAt + '|' + al.id;
+    if (now < T || fired.indexOf(key) >= 0) return;
+    if (now - T > 2 * 3600000) { markFired(key); return; }
+    out.push({ al: al, T: T, key: key });
+  });
+  return out.sort(function (a, b) { return a.T - b.T; });
+}
+var ringing = false;
+function audioReady() { var ac = audioCtx(); return !!ac && ac.state === 'running'; }
+/* 鳴らせるときに、鳴るべきものを全部、時刻の順に鳴らす（前の1つが終わってから次）。音が出せないときは残して画面に出す */
+function checkAnnounce() {
+  if (!S || !S.nextFeedAt) return;
+  var due = alarmDue(Date.now()), bar = $('alarmBar');
+  if (bar) bar.hidden = !(due.length && !audioReady());
+  if (ringing || !due.length || !audioReady()) return;
+  ringing = true; ringFrom(due, 0);
+}
+function ringFrom(list, i) {
+  if (i >= list.length) { ringing = false; return; }
+  var d = list[i]; markFired(d.key);
+  playAlert(d.al, function () { setTimeout(function () { ringFrom(list, i + 1); }, 600); });
+}
+/* ───────── お知らせの音・設定 ───────── */
+var SND = { kind: ls('pon.snd.kind') || 'voice', vol: Number(ls('pon.snd.vol') || 80), off: Number(ls('pon.snd.off') || -5), pre: ls('pon.snd.pre') || 'ping', boost: Number(ls('pon.snd.boost') || 2) };
+var AC = null;
+function audioCtx() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} return AC; }
+// 大きい音のときは、音を2倍に持ち上げてから圧縮して、割れずにいちばん大きく聞こえるようにする（2026-11-14）
+/* 出力は1本にまとめる。音量が1を超えられるように、最後に割れない程度に抑える（リミッター）。大きい音のときは、さらに持ち上げる（2026-11-18） */
+var OUT = null;
+/* 出力は1本にまとめる（音量の大きさは、アラームごとの音量で決める） 2026-11-18 */
+var OUT = null;
+function outTo(ac) {
+  if (!OUT) { OUT = ac.createGain(); OUT.connect(ac.destination); }
+  return OUT;
+}
+function playTone(kind, vol) {
+  var ac = audioCtx(); if (!ac) return;
+  var peak = Math.max(0.02, vol / 100) * 0.6, now = ac.currentTime + 0.03;
+  var note = function (freq, at, len, type) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq; o.connect(g); g.connect(outTo(ac));
+    g.gain.setValueAtTime(0.0001, now + at); g.gain.exponentialRampToValueAtTime(peak, now + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + at + len);
+    o.start(now + at); o.stop(now + at + len + 0.05);
+  };
+  if (kind === 'bell') { [0, 0.9].forEach(function (t) { note(1046.5, t, 1.4); note(2093, t, 0.9); note(3139, t, 0.5); }); }
+  else if (kind === 'pip') { [0, 0.16, 0.32, 0.9, 1.06, 1.22].forEach(function (t) { note(1760, t, 0.1, 'square'); }); }
+  else { [[659.3, 0], [830.6, 0.28], [987.8, 0.56], [1318.5, 0.84]].forEach(function (n) { note(n[0], n[1], 1.2); }); }
+}
+/* 声のお知らせは音声ファイルで鳴らす（iPadのSafariは読み上げの音量指定を無視するため。アプリ内の音量だけで大きさが変わる）2026-11-14 */
+var VBUF = {};
+function playClip(text, vol) {
+  var b64 = VCLIP[text], ac = audioCtx();
+  if (!b64 || !ac) { speak(text, vol); return; }
+  var go = function (buf) { var src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = Math.max(0.03, vol); src.buffer = buf; src.connect(g); g.connect(outTo(ac)); src.start(); };
+  if (VBUF[text]) { go(VBUF[text]); return; }
+  try {
+    var bin = atob(b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    ac.decodeAudioData(u8.buffer, function (buf) { VBUF[text] = buf; go(buf); }, function () { speak(text, vol); });
+  } catch (e) { speak(text, vol); }
+}
+function alertPing(vol) {
+  var ac = audioCtx(); if (!ac) return; var pk = 0.25 * Math.max(0.03, vol);
+  [880, 1320].forEach(function (f, i) { var o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + 0.03 + i * 0.12; o.frequency.value = f; o.connect(g); g.connect(outTo(ac)); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(pk, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25); o.start(t0); o.stop(t0 + 0.3); });
+}
+// 声の前に鳴らす音（ピコン／チャイム／ベル／ピピッ／なし）と、その長さ（この後に声）
+var PRE_DUR = { ping: 500, chime: 2100, bell: 2400, pip: 1500, none: 0 };
+function playPre(v) { var k = SND.pre; if (k === 'none') return; if (k === 'ping') alertPing(v); else playTone(k, v * 100); }
+function playAlert(al, done) {
+  al = al || alarms()[0];
+  var v = alVol(al) / 100, txt = alarmText(al), pd = PRE_DUR[SND.pre] || 0;
+  var kind = (SND.kind === 'voice' && !VOICE.pref) ? 'chime' : SND.kind;  // 音声案内がオフのときは声の代わりにチャイム
+  if (kind === 'voice') { playPre(v); setTimeout(function () { playClip(txt, v); }, pd); }
+  else playTone(kind, alVol(al));
+  if (done) setTimeout(done, kind === 'voice' ? pd + 3000 : 2500);
+}
+function offTxt(m) { return m < 0 ? (-m) + '分前' : m > 0 ? m + '分後' : 'ちょうど'; }
+/* アラームごとの音量（%）。古い設定（大きい音の印）は、大きい音なら300%、ふつうならふつうの音量 */
+function alVol(al) { return al.vol != null ? Number(al.vol) : (al.loud ? 300 : SND.vol); }
+function addAlarm() {
+  var A = alarms();
+  if (A.length >= ALARM_MAX) { toast('アラームは' + ALARM_MAX + '個までです'); return; }
+  A.push({ id: 'a' + Date.now(), on: true, min: 0, vol: SND.vol });
+  saveAlarms(A); openAlarmSettings();
+  var el = document.querySelector('#alList [data-ai="' + (A.length - 1) + '"]');
+  if (el) el.scrollIntoView({ block: 'center' });
+}
+function drawAlarms() {
+  var A = alarms(), order = A.map(function (a, i) { return i; }).sort(function (x, y) { return A[x].min - A[y].min; });
+  $('alList').innerHTML = order.length ? order.map(function (i) {
+    var al = A[i], vol = alVol(al);
+    return '<div class="alrow' + (al.on ? '' : ' off') + '">' +
+      '<div class="alr1"><button class="alon' + (al.on ? ' on' : '') + '" data-ai="' + i + '" data-aa="on">' + (al.on ? 'オン' : 'オフ') + '</button>' +
+      '<button class="alw" data-ai="' + i + '" data-aa="time"><span class="alt">' + alarmLabel(al) + '<span class="alc">　›</span></span><span class="aln">' + alarmText(al) + '</span></button>' +
+      '<button class="alx" data-ai="' + i + '" data-aa="del" aria-label="消す">×</button></div>' +
+      '<div class="alr2"><span class="alvL">音量</span><input type="range" class="alv" min="10" max="1000" step="10" value="' + vol + '" data-ai="' + i + '">' +
+      '<span class="alvV">' + vol + '%</span><button class="alts" data-ai="' + i + '" data-aa="try">試す</button></div></div>';
+  }).join('') : '<div class="note2">アラームはまだありません。上の「アラームを足す」で入れます</div>';
+  $('alList').onclick = function (ev) {
+    var x = ev.target.closest('[data-aa]'); if (!x) return;
+    var a = x.dataset.aa, i = Number(x.dataset.ai), al = A[i];
+    if (a === 'try') { unlockVoice(); audioCtx(); playAlert(al); return; }
+    if (a === 'time') { pickOffset(i); return; }
+    if (a === 'on') al.on = !al.on;
+    if (a === 'del') { A.splice(i, 1); toast('アラームを消しました'); }
+    saveAlarms(A); drawAlarms();
+  };
+  $('alList').oninput = function (ev) {
+    var x = ev.target.closest('.alv'); if (!x) return;
+    var A2 = alarms(), i = Number(x.dataset.ai); if (!A2[i]) return;
+    A2[i].vol = Number(x.value); saveAlarms(A2);
+    x.parentNode.querySelector('.alvV').textContent = x.value + '%';
+  };
+}
+/* 鳴らす時刻を選ぶ（次回授乳の時刻から何分前・後） */
+function pickOffset(i) {
+  var A = alarms(), al = A[i], idx = 0, val = al.min;
+  ALARM_CH.forEach(function (m, k) { if (Math.abs(m - al.min) < Math.abs(ALARM_CH[idx] - al.min)) idx = k; });
+  var items = ALARM_CH.map(function (m) { return { v: m, label: m < 0 ? (-m) + '分前' : m === 0 ? 'ちょうど' : overTxt(m) + '後' }; });
+  openSheet('<div class="ph"><h3>鳴らす時刻</h3><button class="x" data-close>閉じる</button></div><div class="label">次回授乳の時刻から</div><div class="wheels"><div class="band"></div><div class="wheel" id="offW" style="width:200px"></div></div><div class="acts"><button class="btn" id="offBack">戻る</button><button class="btn pri" id="offOk">決定</button></div>');
+  makeWheel($('offW'), items, idx, function (v) { val = v; });
+  $('offBack').onclick = openAlarmSettings;
+  $('offOk').onclick = function () { var A2 = alarms(); if (A2[i]) { A2[i].min = val; saveAlarms(A2); } openAlarmSettings(); };
+}
+function openAlarmSettings() {
+  var kinds = [['voice', '声'], ['chime', 'チャイム'], ['bell', 'ベル'], ['pip', 'ピピッ']];
+  var pres = [['ping', 'ピコン'], ['chime', 'チャイム'], ['bell', 'ベル'], ['pip', 'ピピッ'], ['none', 'なし']];
+  var seg = function (id, list, cur, attr) { return '<div class="segc" id="' + id + '">' + list.map(function (k) { return '<button ' + attr + '="' + k[0] + '" class="' + (cur === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>'; };
+  openSheet('<div class="ph"><h3>アラーム</h3><button class="x" id="alBack">戻る</button></div>' +
+    '<div class="label">次回授乳の時刻から、鳴らす時刻を決めます。音量はアラームごとに決めます。この端末だけの設定です</div>' +
+    '<div class="acts" style="margin:10px 0 4px"><button class="btn pri" id="alAdd">＋ アラームを足す（' + alarms().length + '／' + ALARM_MAX + '）</button></div>' +
+    '<div id="alList"></div>' +
+    '<div class="label" style="margin-top:14px">鳴らし方</div>' + seg('sKind', kinds, SND.kind, 'data-k') +
+    '<div id="preWrap"><div class="label" style="margin-top:8px">声の前に鳴らす音</div>' + seg('sPre', pres, SND.pre, 'data-pre') + '</div>' +
+    '<div class="acts"><button class="btn pri" id="alDone">閉じる</button></div>');
+  var showPre = function () { $('preWrap').style.display = SND.kind === 'voice' ? '' : 'none'; };
+  showPre();
+  $('alBack').onclick = openSettings;
+  $('alDone').onclick = closeSheet;
+  $('alAdd').onclick = addAlarm;
+  $('sKind').onclick = function (ev) { var x = ev.target.closest('[data-k]'); if (!x) return; SND.kind = x.dataset.k; ls('pon.snd.kind', SND.kind); Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === x); }); showPre(); audioCtx(); if (SND.kind !== 'voice') playTone(SND.kind, SND.vol); };
+  $('sPre').onclick = function (ev) { var x = ev.target.closest('[data-pre]'); if (!x) return; SND.pre = x.dataset.pre; ls('pon.snd.pre', SND.pre); Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === x); }); audioCtx(); playPre(SND.vol / 100); };
+  drawAlarms();
+}
+function openSettings() {
+  var dial = ls('pon.dial') === 'classic' ? 'classic' : 'now', nt = ls('pon.night') || 'auto';
+  var bd = function (w) { return w ? '<em class="bd ' + (w === 'f' ? 'fam' : 'dev') + '">' + (w === 'f' ? '家族で共通' : 'この端末') + '</em>' : ''; };
+  var row = function (id, k, v, w, live) { return '<button id="' + id + '"><span>' + k + bd(w) + '</span><span class="sv"' + (live ? ' data-voice-status' : '') + '>' + (v || '') + '</span>' + CHEV + '</button>'; };
+  var seg = function (id, cur, items) { return '<div class="segc" id="' + id + '">' + items.map(function (it) { return '<button data-v="' + it[0] + '" class="' + (cur === it[0] ? 'on' : '') + '">' + it[1] + '</button>'; }).join('') + '</div>'; };
+  openSheet('<div class="ph"><h3>設定</h3><button class="x" data-close>閉じる</button></div>' +
+    '<div class="label">授乳</div><div class="pick">' + row('sIv', '授乳間隔・お風呂のあと', S ? ivTxt(S.notifyMin) : '', 'f') + '</div>' +
+    '<div class="label" style="margin-top:14px">お知らせ</div><div class="pick">' +
+      row('sVoice', '声の案内', voiceStatus(), 'd', true) +
+      row('sAlarm', 'アラーム・音量', alarms().filter(function (a) { return a.on; }).length + 'つ オン', 'd') + '</div>' +
+    '<div class="label" style="margin-top:14px">声で記録（Siri）</div><div class="pick">' + row('sSiri', '言う言葉の一覧・声を試す', '') + '</div>' +
+    '<div class="label" style="margin-top:14px">画面' + bd('d') + '</div>' +
+      '<div class="note2" style="margin:4px 0 4px">時計のデザイン</div>' + seg('sDial', dial, [['now', '扇'], ['classic', '最初の丸']]) +
+      '<div class="note2" style="margin:10px 0 4px">夜の色</div>' + seg('sNight', nt, [['auto', '自動（20〜7時）'], ['day', 'いつも昼'], ['night', 'いつも夜']]) +
+      '<div class="pick" style="margin-top:10px">' + row('sReload', '画面を最新にする（時計を下に引いても同じ）', '') + '</div>' +
+    '<div class="label" style="margin-top:14px">写真</div><div class="pick">' + row('sCam', 'インカメで自動撮影', camCfg().on ? 'オン' : 'オフ', 'd') + '</div>' +
+    '<div class="acts"><button class="btn pri" data-close>閉じる</button></div>');
+  $('sIv').onclick = openInterval;
+  $('sVoice').onclick = toggleVoice;
+  $('sAlarm').onclick = openAlarmSettings;
+  $('sSiri').onclick = openVoiceHelp;
+  $('sCam').onclick = openCamSettings;
+  $('sReload').onclick = function () { this.querySelector('.sv').textContent = '更新しています…'; location.reload(); };
+  $('sDial').onclick = function (ev) { var x = ev.target.closest('[data-v]'); if (!x) return; ls('pon.dial', x.dataset.v); Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === x); }); if ($('tlcard').classList.contains('vclock')) renderDials(); };
+  $('sNight').onclick = function (ev) { var x = ev.target.closest('[data-v]'); if (!x) return; var v = x.dataset.v; ls('pon.night', v); nightOverride = v === 'day' ? false : v === 'night' ? true : null; Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === x); }); tick(); };
+}
+/* 次回授乳を、この1回だけ手で決める */
+function openNextOnce() {
+  if (!S || !S.lastFeed) { toast('授乳の記録がまだありません'); return; }
+  // この1回だけ、前の授乳の開始からの間隔を選ぶ（かっこに実際の時刻）。2026-11-14 時刻の指定から変更
+  var base = S.feedSessionStart || S.lastFeed.t, cur = Math.round((nextFeedMs() - base) / 600000) * 10;
+  var items = range(30, 360, 10, function (v) { return ivTxt(v) + '<small>（' + hm(base + v * 60000) + '）</small>'; });
+  var idx = Math.max(0, items.findIndex(function (i) { return i.v === cur; })), val = items[idx].v;
+  openSheet('<div class="ph"><h3>次回授乳だけ間隔を変える</h3><button class="x" data-close>閉じる</button></div><div class="label">前の授乳の開始（' + hm(base) + '）からの間隔。この1回だけ変えます。次の授乳を記録したら、いつもの間隔（' + ivTxt(S.notifyMin) + '）に戻ります</div><div class="wheels" style="margin-top:6px"><div class="band ivw"></div><div class="wheel ivw" id="nIv"></div></div><div class="acts">' + (S.nextOnce ? '<button class="btn dng" id="nReset">間隔どおりに戻す</button>' : '') + '<button class="btn" data-close>キャンセル</button><button class="btn pri" id="nSave">決定</button></div>');
+  makeWheel($('nIv'), items, idx, function (v) { val = v; }, 72);
+  var send = function (time, msg) {
+    closeSheet(); toast('保存しています…');
+    call({ a: 'set', k: 'nextonce', time: time, withState: 1 }, function (r) { toast(r && r.ok ? msg : '保存できませんでした'); if (r && r.state) { S = r.state; render(); } else refresh(); });
+  };
+  $('nSave').onclick = function () { var t = base + val * 60000; send(iso(t), '次回授乳を ' + ivTxt(val) + ' 後（' + hm(t) + '）にしました'); };
+  if (S.nextOnce) $('nReset').onclick = function () { send('', '間隔どおりに戻しました'); };
+}
+/* 最近の記録に「追加」：あとから何でも、好きな時刻で入れる */
+var ADD_TYPES = [['breast', '母乳'], ['milk', 'ミルク'], ['pump', '搾乳'], ['pee', 'おしっこ'], ['poop', 'うんち'], ['both', '両方'], ['spit', '吐き戻し'], ['bath', 'お風呂'], ['weight', '体重'], ['height', '身長'], ['temp', '体温'], ['memo', 'メモ']];
+function openAddAny(type, at) {
+  type = type || 'breast'; at = at || Date.now();
+  var amt = type === 'milk' || type === 'pump' ? 60 : type === 'temp' ? 36.8 : GROW[type] ? (function () { var d = (type === 'weight' ? S.growth : S.growthH) || []; return d.length ? Number(d[d.length - 1].amt) : GROW[type].def; })() : '';
+  var day = startOfDay(at) === startOfDay(Date.now()) ? '' : '（' + (new Date(at).getMonth() + 1) + '/' + new Date(at).getDate() + '）';
+  var h = '<div class="ph"><h3>記録を追加</h3><button class="x" data-close>閉じる</button></div><div class="label">種類</div><div class="quick" id="adType">' +
+    ADD_TYPES.map(function (t) { return '<button data-at="' + t[0] + '" style="min-width:22%;min-height:44px;' + (t[0] === type ? 'background:var(--ink);color:var(--card)' : '') + '"><span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:' + (COLORS[t[0]] || 'var(--grid3)') + '"></span>' + t[1] + '</button>'; }).join('') + '</div>';
+  if (type === 'milk' || type === 'pump' || type === 'temp' || GROW[type]) {
+    var unit = type === 'temp' ? '℃' : GROW[type] ? GROW[type].unit : 'ml', step = type === 'temp' || type === 'height' ? 0.1 : 10;
+    h += '<div class="label" style="margin-top:6px">' + (type === 'milk' || type === 'pump' ? '量' : TYPE_LABEL[type]) + '</div><div class="stepper"><button id="adM" data-s="' + step + '">−</button><div class="val"><input id="adAmt" type="number" inputmode="decimal" step="' + step + '" value="' + amt + '" style="width:130px;font:inherit;text-align:center;border:0;background:transparent;color:inherit;-webkit-user-select:text;user-select:text"><small>' + unit + '</small></div><button id="adP">＋</button></div>';
+  }
+  if (type === 'memo') h += '<textarea class="noteIn" id="adNote" rows="3" placeholder="メモ"></textarea>';
+  if (type === 'spit') h += '<div class="label" style="margin-top:6px">量</div>' + spitSeg('そこそこ', 'adSpit');
+  if (type === 'poop' || type === 'both') h += '<div class="label" style="margin-top:6px">うんちの量</div>' + poopSeg('ふつう', 'adPoop');
+  if (type === 'breast') h += '<div class="note2">追加したあと、左右の分数を入れる窓が開きます</div>';
+  h += '<div class="rowl"><span class="k">' + (type === 'breast' ? '開始時刻' : '時刻') + '</span><button class="v" id="adTime">' + hm(at) + day + '　›</button></div>';
+  h += '<div class="acts"><button class="btn" data-close>キャンセル</button><button class="btn pri" id="adSave">追加する</button></div>';
+  openSheet(h, true);
+  var keep = function () { var n = $('adNote'); return n ? n.value : ''; };
+  if ($('adPoop')) $('adPoop').onclick = function (ev) { var x = ev.target.closest('[data-sp]'); if (!x) return; ev.stopPropagation(); Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === x); }); };
+  if ($('adSpit')) $('adSpit').onclick = function (ev) { var x = ev.target.closest('[data-sp]'); if (!x) return; ev.stopPropagation(); Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === x); }); };
+  $('adType').onclick = function (ev) { var x = ev.target.closest('[data-at]'); if (x) openAddAny(x.dataset.at, at); };
+  if ($('adAmt')) {
+    var stp = function (d) { var v = Math.max(0, Math.round((Number($('adAmt').value || 0) + d) * 10) / 10); $('adAmt').value = step < 1 ? v.toFixed(1) : v; };
+    $('adM').onclick = function () { stp(-step); }; $('adP').onclick = function () { stp(step); };
+  }
+  $('adTime').onclick = function () {
+    var note = keep(), a0 = $('adAmt') ? $('adAmt').value : null;
+    var restore = function () { openAddAny(type, at); if (note && $('adNote')) $('adNote').value = note; if (a0 != null && $('adAmt')) $('adAmt').value = a0; };
+    pickTime({ title: '時刻', value: at, max: Date.now() + 60000, backLabel: '戻る', onBack: restore, onOk: function (t) { at = t; restore(); } });
+  };
+  $('adSave').onclick = function () {
+    var p = { a: 'add', t: type, time: iso(at), withState: 1 };
+    if ($('adAmt')) { var v = Number($('adAmt').value); if (!(v > 0)) { toast('数字を入れてください'); return; } p.amt = v; }
+    if (type === 'spit') { var on = document.querySelector('#adSpit .on'); if (on) p.note = on.dataset.sp; }
+    if (type === 'poop' || type === 'both') { var onp = document.querySelector('#adPoop .on'); if (onp) p.note = onp.dataset.sp; }
+    if (type === 'memo') { var nt = $('adNote').value.trim(); if (!nt) { toast('メモを入れてください'); return; } p.note = nt; }
+    closeSheet(); toast('追加しています…');
+    call(p, function (r) {
+      if (r && r.state) { S = r.state; render(); } else refresh();
+      if (r && r.ok) { beep(); toast(hm(at) + ' の' + TYPE_LABEL[type] + 'を追加しました'); if (type === 'breast' && r.id) openEdit(r.id); }
+      else toast(r ? r.speech : '追加できませんでした');
+    });
+  };
+}
+/* 過去の記録（1日ずつ） */
+var HIST = [], histTok = 0;
+function ymd(ms) { return new Date(ms + 9 * 3600000).toISOString().slice(0, 10); }
+function openHistory(dayMs) {
+  if (!S) return;
+  dayMs = dayMs || S.dayStart - 86400000;
+  var d = new Date(dayMs), lbl = (d.getMonth() + 1) + '月' + d.getDate() + '日（' + '日月火水木金土'.charAt(d.getDay()) + '）', tok = ++histTok;
+  openSheet('<div class="ph"><h3>過去の記録</h3><button class="x" data-close>閉じる</button></div><div class="daystep"><button id="hPrev">‹</button><span>' + lbl + '</span><button id="hNext"' + (dayMs >= S.dayStart ? ' disabled style="opacity:.3"' : '') + '>›</button></div><div id="hBody"><div class="note2" style="margin:14px 0">読み込み中…</div></div>', true);
+  $('hPrev').onclick = function () { openHistory(dayMs - 86400000); };
+  $('hNext').onclick = function () { if (dayMs < S.dayStart) openHistory(dayMs + 86400000); };
+  call({ a: 'history', date: ymd(dayMs) }, function (r) {
+    if (tok !== histTok || !$('hBody')) return;
+    if (!r || !r.ok) { $('hBody').innerHTML = '<div class="note2" style="margin:14px 0">読み込めませんでした</div>'; return; }
+    HIST = r.events;
+    var c = { feed: 0, ml: 0, pee: 0, poop: 0 }, prevEnd = -Infinity;
+    HIST.forEach(function (e) {
+      if (e.type === 'breast' || e.type === 'milk' || e.type === 'pump') { if (e.t - prevEnd > 30 * 60000) c.feed++; prevEnd = Math.max(prevEnd, e.end || e.t); }
+      if (e.type === 'milk' || e.type === 'pump') c.ml += Number(e.amt) || 0;
+      if (e.type === 'pee' || e.type === 'both') c.pee++;
+      if (e.type === 'poop' || e.type === 'both') c.poop++;
+    });
+    if (!HIST.length) { $('hBody').innerHTML = '<div class="note2" style="margin:14px 0">この日の記録はありません</div>'; return; }
+    $('hBody').innerHTML = '<div class="label" style="margin:8px 0 2px">授乳 ' + c.feed + '回　ミルク・搾乳 ' + c.ml + 'ml　おしっこ ' + c.pee + '回　うんち ' + c.poop + '回</div><div class="pick">' +
+      HIST.map(function (e) { return '<button data-edit="' + e.id + '"><span><i class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;background:' + (COLORS[e.type] || 'var(--grid3)') + '"></i>' + hm(e.t) + '　' + evText(e) + (e.note ? '　' + e.note : '') + '</span>' + CHEV + '</button>'; }).join('') + '</div>';
+  });
+}
+document.addEventListener('pointerdown', function () { audioCtx(); if (VOICE.pref && !VOICE.unlocked) unlockVoice(); checkAnnounce(); }, true);
+
+/* ───────── イベント ───────── */
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('button, #nextT'); if (!b) return;
+  if (b.id === 'nextT' || b.id === 'nextLbl') { openNextOnce(); return; }
+  if (b.id === 'histBtn') { openHistory(); return; }
+  if (b.id === 'addBtn') { openAddAny(); return; }
+  if (b.dataset.view) { setView(b.dataset.view); return; }
+  if (b.id === 'ivBtn') { openInterval(); return; }
+  if (b.dataset.close !== undefined) { closeSheet(); return; }
+  if (b.id === 'agoBtn') { openAgoMenu(); return; }
+  if (b.dataset.open === 'milk') { openMilk('milk'); return; }
+  if (b.dataset.open === 'pump') { openMilk('pump'); return; }
+  if (b.dataset.open === 'breast') { act({ a: 'add', t: 'breast' }, true); return; }
+  if (b.dataset.open === 'temp') { openTemp(); return; }
+  if (b.dataset.open === 'note') { openNote(); return; }
+  if (b.dataset.open === 'moment') { openMoment(); return; }
+  if (b.dataset.tab) { closeSheet(); var tb = b.dataset.tab; if (tb === 'hist') openHistory(); else if (tb === 'grow') openGrowth('weight'); else if (tb === 'album') openAlbum(); else if (tb === 'set') openSettings(); return; }
+  if (b.id === 'voiceTab') { toggleVoice(); return; }
+  if (b.dataset.open === 'spit') { openSpit(); return; }
+  if (b.dataset.spadd) { closeSheet(); act({ a: 'add', t: 'spit', note: b.dataset.spadd }); return; }
+  if (b.dataset.open === 'poop' || b.dataset.open === 'both') { openPoop(b.dataset.open); return; }
+  if (b.dataset.ppadd) { closeSheet(); act({ a: 'add', t: b.dataset.ppt, note: b.dataset.ppadd }); return; }
+  if (b.id === 'memoBtn') { openMemo(); return; }
+  if (b.dataset.edit) { openEdit(b.dataset.edit, b.dataset.focus); return; }
+  if (ED) {
+    if (b.dataset.sp) { ED.note = b.dataset.sp; Array.prototype.forEach.call(document.querySelectorAll('[data-sp]'), function (x) { x.classList.toggle('on', x === b); }); return; }
+    if (b.dataset.ty) { ED.type = b.dataset.ty; if ((ED.type === 'milk' || ED.type === 'pump') && !ED.amt) ED.amt = 60; drawContent(); return; }
+    if (b.dataset.only) { var od = ED; closeSheet(); toast('記録しています…'); call({ a: 'breastset', id: od.id, l: 0, r: 0, first: b.dataset.only, only: b.dataset.only, withState: 1 }, function (r) { toast(r && r.ok ? '母乳（' + (b.dataset.only === 'L' ? '左' : '右') + '）を記録しました' : '記録できませんでした'); if (r && r.state) { S = r.state; render(); } else refresh(); }); return; }
+    if (b.dataset.fs) { ED.first = b.dataset.fs; Array.prototype.forEach.call(document.querySelectorAll('[data-fs]'), function (x) { x.classList.toggle('on', x.dataset.fs === ED.first); }); return; }
+    if (b.dataset.sd !== undefined) { ED.side = b.dataset.sd; drawContent(); return; }
+    if (b.dataset.st) { var k = b.dataset.st, dl = Number(b.dataset.d); ED[k] = Math.max(0, Math.round((ED[k] + dl) * 10) / 10); $(k === 'min' ? 'vMin' : 'vAmt').textContent = ED[k]; return; }
+    if (b.dataset.qm !== undefined) { ED.min = Number(b.dataset.qm); $('vMin').textContent = ED.min; return; }
+    if (b.dataset.qa !== undefined) { ED.amt = Number(b.dataset.qa); $('vAmt').textContent = ED.amt; return; }
+    if (b.id === 'timeRow') { drawTime(); return; }
+    if (b.id === 'edSave') { saveEdit(false); return; }
+    if (b.id === 'edDel') { deleteEdit(); return; }
+  }
+  if (b.dataset.ml) { closeSheet(); act({ a: 'add', t: b.dataset.mt || 'milk', amt: b.dataset.ml }); return; }
+  if (b.dataset.a) {
+    var p = { a: b.dataset.a };
+    if (b.dataset.t) p.t = b.dataset.t;
+    if (b.dataset.side) p.side = b.dataset.side;
+    if (p.a === 'undo') {
+      var last = S && S.recent && S.recent[0];
+      openSheet('<div class="ph"><h3>取り消し</h3><button class="x" data-close>閉じる</button></div><div class="label" style="font-size:15px;margin:6px 0 4px">直前の記録を取り消しますか？</div>' + (last ? '<div style="font-size:18px;font-weight:600;margin:4px 0 8px">' + hm(last.t) + '　' + evText(last) + '</div>' : '') + '<div class="acts"><button class="btn" data-close>やめる</button><button class="btn dng" id="undoOk">取り消す</button></div>');
+      $('undoOk').onclick = function () { closeSheet(); act({ a: 'undo' }); };
+      return;
+    }
+    act(p);
+  }
+});
+function openMilk(kind) {
+  kind = kind === 'pump' ? 'pump' : 'milk';
+  // 大きいホイールで選ぶ（2026-11-14 ボタンの並びから変更）。最初は前回の同じ種類の量
+  var last = null; (S && S.recent || []).some(function (e) { if (e.type === kind && Number(e.amt) > 0) { last = Number(e.amt); return true; } return false; });
+  var items = range(10, 300, 10, function (v) { return v + '<small>ml</small>'; });
+  var idx = Math.max(0, items.findIndex(function (i) { return i.v === (last || 60); })), val = items[idx].v;
+  openSheet('<div class="ph"><h3>' + (kind === 'pump' ? '搾乳の量' : 'ミルクの量') + '</h3><button class="x" data-close>閉じる</button></div><div class="label">上下にスクロールして選ぶ' + (last ? '（前回 ' + last + 'ml）' : '') + '</div><div class="wheels" style="margin-top:6px"><div class="band huge"></div><div class="wheel huge" id="mlW"></div></div><div class="acts"><button class="btn" data-close>キャンセル</button><button class="btn pri" id="mlSave" style="min-height:58px;font-size:19px">記録する</button></div>');
+  makeWheel($('mlW'), items, idx, function (v) { val = v; }, 80);
+  $('mlSave').onclick = function () { closeSheet(); act({ a: 'add', t: kind, amt: String(val) }); };
+}
+/* 吐き戻し：量を3つから選ぶ（記録のメモ欄に入る） */
+var SPIT_LV = ['ちょっと', 'そこそこ', 'まるっと'];
+function spitSeg(cur, id) { return '<div class="segc" id="' + id + '">' + SPIT_LV.map(function (v) { return '<button data-sp="' + v + '" class="' + (cur === v ? 'on' : '') + '">' + v + '</button>'; }).join('') + '</div>'; }
+function openSpit() {
+  openSheet('<div class="ph"><h3>吐き戻し</h3><button class="x" data-close>閉じる</button></div><div class="label">どのくらい？</div><div class="bigpick three">' +
+    SPIT_LV.map(function (v) { return '<button data-spadd="' + v + '">' + v + '</button>'; }).join('') + '</div>');
+}
+
+/* うんち・両方：うんちの量を4つから選ぶ（記録のメモ欄に入る） */
+var POOP_LV = ['てん', 'ちょっと', 'ふつう', 'たっぷり'];
+function poopSeg(cur, id) { return '<div class="segc" id="' + id + '">' + POOP_LV.map(function (v) { return '<button data-sp="' + v + '" class="' + (cur === v ? 'on' : '') + '">' + v + '</button>'; }).join('') + '</div>'; }
+function openPoop(t) {
+  openSheet('<div class="ph"><h3>' + (t === 'both' ? '両方（おしっことうんち）' : 'うんち') + '</h3><button class="x" data-close>閉じる</button></div><div class="label">うんちの量は？</div><div class="bigpick">' +
+    POOP_LV.map(function (v) { return '<button data-ppadd="' + v + '" data-ppt="' + t + '">' + v + '</button>'; }).join('') + '</div>');
+}
+
+/* ───────── 体重・身長のたとえ ───────── */
+var LIKE = {
+  weight: [['たまご（Mサイズ）', 60, '個'], ['みかん', 100, '個'], ['りんご', 300, '個'], ['ペットボトル（500ml）', 500, '本'], ['牛乳パック（1L）', 1030, '本'], ['お米（1kg袋）', 1000, '袋'], ['お米（2kg袋）', 2000, '袋']],
+  height: [['缶ジュース（350ml・約12cm）', 12.2, '本'], ['ボールペン（約14cm）', 14, '本'], ['1万円札（よこ16cm）', 16, '枚'], ['ペットボトル（500ml・約21cm）', 21, '本'], ['A4用紙（たて29.7cm）', 29.7, '枚']]
+};
+function likeIdx(kind, v) {
+  var saved = ls('pon.like.' + kind), list = LIKE[kind];
+  if (saved !== null && saved !== '' && list[Number(saved)]) return Number(saved);
+  for (var i = 0; i < list.length; i++) { var n = v / list[i][1]; if (n >= 2.5 && n <= 12) return i; }
+  return list.length - 1;
+}
+function likeN(v, size) { var n = v / size; return n >= 10 ? String(Math.round(n)) : n.toFixed(1).replace(/\.0$/, ''); }
+function likeHtml(kind, data) {
+  if (!data.length) return '';
+  var last = Number(data[data.length - 1].amt), first = Number(data[0].amt), o = LIKE[kind][likeIdx(kind, last)], g = GROW[kind];
+  var h = '<button class="like" id="likeBtn">いまの' + g.label + ' ＝ <b>' + o[0] + ' ' + likeN(last, o[1]) + o[2] + '</b>ぶん';
+  if (data.length > 1 && last > first) h += '<br>生まれてから ＋' + (g.dec ? (last - first).toFixed(g.dec) : Math.round(last - first)) + g.unit + ' ＝ <b>' + likeN(last - first, o[1]) + o[2] + '</b>ぶん増えました';
+  return h + '<br><small>タップで、ほかのたとえに変わります</small></button>';
+}
+function bindLike(kind, data) {
+  var b = $('likeBtn'); if (!b) return;
+  b.onclick = function () { var cur = likeIdx(kind, Number(data[data.length - 1].amt)); ls('pon.like.' + kind, String((cur + 1) % LIKE[kind].length)); openGrowth(kind); };
+}
+
+/* ───────── 写真 ───────── */
+function post(params, cb) {
+  params.key = KEY; params.dev = params.dev || '壁の画面';
+  fetch(EXEC, { method: 'POST', body: JSON.stringify(params), redirect: 'follow' }).then(function (r) { return r.json(); }).then(cb).catch(function () { cb(null); });
+}
+/** 画像（File か video/canvas）を長辺maxPxのJPEGにして、base64文字列を返す */
+function toJpeg(src, maxPx, cb) {
+  var draw = function (el, w, h) {
+    var sc = Math.min(1, maxPx / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+    c.getContext('2d').drawImage(el, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', 0.78).split(',')[1], c.toDataURL('image/jpeg', 0.78));
+  };
+  if (src instanceof Blob) {
+    var url = URL.createObjectURL(src), im = new Image();
+    im.onload = function () { draw(im, im.naturalWidth, im.naturalHeight); URL.revokeObjectURL(url); };
+    im.onerror = function () { cb(null); };
+    im.src = url;
+  } else draw(src, src.videoWidth, src.videoHeight);
+}
+function uploadPhoto(b64, kind, cb) { post({ a: 'photoup', kind: kind, b64: b64 }, function (r) { cb(r && r.ok ? r.id : null); }); }
+var PHOTO_MEM = {};
+function fetchPhoto(id, sz, cb) {
+  var k = id + '_' + sz; if (PHOTO_MEM[k]) { cb(PHOTO_MEM[k]); return; }
+  call({ a: 'photo', id: id, sz: sz }, function (r) { if (r && r.ok) { PHOTO_MEM[k] = r.data; cb(r.data); } else cb(null); });
+}
+function setBg(el, id, sz) { fetchPhoto(id, sz, function (d) { if (d) el.style.backgroundImage = 'url(' + d + ')'; }); }
+function pickPhoto(cb, capture) {
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; if (capture) inp.setAttribute('capture', 'environment');
+  inp.onchange = function () { if (inp.files && inp.files[0]) cb(inp.files[0]); };
+  inp.click();
+}
+/* 今日の1枚（上の小さな写真） */
+var POOL = null;
+var PT = { ids: [], i: 0, layer: 0, timer: null };
+function loadTile() {
+  if (!$("ptile")) return; // 写真の帯は 2026-11-13 にやめた
+  call({ a: 'photos', n: 12 }, function (r) {
+    var t = $('ptile'); if (!r || !r.ok || !r.photos || !r.photos.length) { t.classList.remove('show'); return; }
+    var ids = r.photos.map(function (x) { return x.id; });
+    if (r.today) ids = [r.today].concat(ids.filter(function (x) { return x !== r.today; }));
+    var changed = ids.join() !== PT.ids.join();
+    PT.ids = ids; t.classList.add('show');
+    if (changed) showPhoto(0);
+    if (!PT.timer) PT.timer = setInterval(nextPhoto, 20000);
+  });
+}
+function showPhoto(i) {
+  var id = PT.ids[i]; if (!id) return;
+  fetchPhoto(id, 800, function (d) {
+    if (!d) return;
+    var ly = $('ptile').querySelectorAll('.pimg'), nl = 1 - PT.layer, el = ly[nl], old = ly[PT.layer];
+    el.style.setProperty('--img', 'url(' + d + ')'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); old.classList.remove('on');
+    PT.layer = nl; PT.i = i;
+    $('pdots').innerHTML = PT.ids.length > 1 ? PT.ids.map(function (x, k) { return '<i class="' + (k === i ? 'on' : '') + '"></i>'; }).join('') : '';
+    if (PT.ids.length > 1) fetchPhoto(PT.ids[(i + 1) % PT.ids.length], 800, function () {});
+  });
+}
+function nextPhoto() { if (PT.ids.length < 2 || document.hidden) return; showPhoto((PT.i + 1) % PT.ids.length); }
+/* できごと */
+function openMoment() {
+  var photoB64 = null;
+  openSheet('<div class="ph"><h3>今日のできごと</h3><button class="x" data-close>閉じる</button></div><div class="label">初めて笑った、手をぎゅっと握った、など</div><textarea class="noteIn" id="mvText" rows="3" placeholder="できごと"></textarea><div class="rowl"><span class="k">写真</span><button class="v" id="mvPhoto">写真を選ぶ　›</button></div><div class="pbig" id="mvPrev" style="display:none"></div><div class="acts"><button class="btn" data-close>キャンセル</button><button class="btn pri" id="mvSave">残す</button></div>', true);
+  $('mvPhoto').onclick = function () {
+    pickPhoto(function (f) { toJpeg(f, 1400, function (b, full) { if (!b) { toast('写真を読めませんでした'); return; } photoB64 = b; var pv = $('mvPrev'); pv.style.display = 'block'; pv.style.backgroundImage = 'url(' + full + ')'; $('mvPhoto').textContent = '選び直す　›'; }); });
+  };
+  $('mvSave').onclick = function () {
+    var note = $('mvText').value.trim();
+    if (!note && !photoB64) { toast('文か写真を入れてください'); return; }
+    var btn = this; btn.disabled = true; btn.textContent = '保存しています…';
+    var fin = function (pid) { closeSheet(); act({ a: 'add', t: 'moment', note: note, photo: pid || '' }); };
+    if (photoB64) uploadPhoto(photoB64, 'moment', function (id) { if (!id) { btn.disabled = false; btn.textContent = '残す'; toast('写真を保存できませんでした'); return; } fin(id); });
+    else fin('');
+  };
+}
+/* アルバム */
+function openAlbum(tab) {
+  tab = tab || 'photos';
+  openSheet('<div class="ph"><h3>アルバム</h3><button class="x" data-close>閉じる</button></div><div class="segc" id="alTabs"><button data-t="photos" class="' + (tab === 'photos' ? 'on' : '') + '">写真</button><button data-t="moments" class="' + (tab === 'moments' ? 'on' : '') + '">できごと</button><button data-t="auto" class="' + (tab === 'auto' ? 'on' : '') + '">インカメ</button></div><div id="alBody"><div class="label">読み込んでいます…</div></div>', true);
+  $('alTabs').onclick = function (ev) { var x = ev.target.closest('[data-t]'); if (x) openAlbum(x.dataset.t); };
+  var body = $('alBody');
+  var big = function (id) {
+    openSheet('<div class="ph"><h3>写真</h3><button class="x" data-close>閉じる</button></div><div class="pbig" id="bigPh"></div><div class="acts"><button class="btn dng" id="bigDel">この写真を消す</button><button class="btn pri" id="bigBack">もどる</button></div>', true);
+    setBg($('bigPh'), id, 1200); $('bigBack').onclick = function () { openAlbum(tab); };
+    $('bigDel').onclick = function () {
+      if (!this.classList.contains('sure')) { this.classList.add('sure'); this.textContent = 'もう一度押すと消えます'; return; }
+      call({ a: 'photodel', id: id }, function (r) { toast(r && r.ok ? '写真を消しました' : '消せませんでした'); loadTile(); openAlbum(tab); });
+    };
+  };
+  if (tab === 'moments') {
+    call({ a: 'moments', n: 60 }, function (r) {
+      if (!r || !r.ok) { body.innerHTML = '<div class="label">読み込めませんでした</div>'; return; }
+      var W = '日月火水木金土';
+      body.innerHTML = '<div class="acts"><button class="btn pri" id="alNew">できごとを書く</button></div>' + (r.moments.length ? '<ul class="mlist">' + r.moments.map(function (m, i) { var d = new Date(m.t); return '<li>' + (m.photo ? '<button class="mth" data-ph="' + m.photo + '"></button>' : '') + '<div><div class="md">' + (d.getMonth() + 1) + '/' + d.getDate() + '（' + W.charAt(d.getDay()) + '）' + hm(m.t) + '</div><div class="mt">' + (m.note ? m.note.replace(/</g, '&lt;') : '') + '</div></div></li>'; }).join('') + '</ul>' : '<div class="note2">まだありません。「できごとを書く」から残せます。</div>');
+      $('alNew').onclick = openMoment;
+      Array.prototype.forEach.call(body.querySelectorAll('[data-ph]'), function (b) { setBg(b, b.dataset.ph, 200); b.onclick = function () { big(b.dataset.ph); }; });
+    });
+    return;
+  }
+  call({ a: 'photos', n: 60, kind: tab === 'auto' ? 'auto' : '' }, function (r) {
+    if (!r || !r.ok) { body.innerHTML = '<div class="label">読み込めませんでした</div>'; return; }
+    var head = tab === 'photos' ? '<div class="acts"><button class="btn pri" id="alAdd">写真を足す</button></div>' : '<div class="note2">インカメで自動撮影した写真です（設定でオンにしたときだけ増えます）。</div>';
+    body.innerHTML = head + (r.photos.length ? '<div class="pgrid">' + r.photos.map(function (x) { return '<button class="ph1" data-ph="' + x.id + '"></button>'; }).join('') + '</div>' : '<div class="note2">まだ写真がありません。' + (tab === 'photos' ? '「写真を足す」から入れられます。iPhoneの写真アプリやみてねから足すときは、写真を保存してから選んでください。' : '') + '</div>');
+    Array.prototype.forEach.call(body.querySelectorAll('[data-ph]'), function (b) { setBg(b, b.dataset.ph, 240); b.onclick = function () { big(b.dataset.ph); }; });
+    if ($('alAdd')) $('alAdd').onclick = function () {
+      pickPhoto(function (f) { toast('写真を保存しています…'); toJpeg(f, 1600, function (b) { if (!b) { toast('写真を読めませんでした'); return; } uploadPhoto(b, 'album', function (id) { toast(id ? '写真を足しました' : '保存できませんでした'); if (id) { loadTile(); openAlbum('photos'); } }); }); });
+    };
+  });
+}
+
+/* ───────── インカメの自動撮影（この端末だけの設定） ───────── */
+function camCfg() { var c = {}; try { c = JSON.parse(ls('pon.cam') || '{}'); } catch (e) {} return { on: !!c.on, times: (Array.isArray(c.times) ? c.times : ['08:00', '12:00', '16:00', '20:00']) }; }
+function camSave(c) { ls('pon.cam', JSON.stringify(c)); }
+var camBusy = false;
+function camShot(cb) {
+  if (camBusy) return; camBusy = true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camBusy = false; cb(null, 'この画面ではカメラが使えません'); return; }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }).then(function (st) {
+    var v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.srcObject = st; v.style.cssText = 'position:fixed;left:-9999px;width:2px;height:2px';
+    document.body.appendChild(v);
+    var done = function (b, err) { try { st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} v.remove(); camBusy = false; cb(b, err); };
+    v.play().then(function () { setTimeout(function () { try { toJpeg(v, 960, function (b, full) { done(b, b ? null : '撮れませんでした'); if (b && camShot.onfull) camShot.onfull(full); }); } catch (e) { done(null, '撮れませんでした'); } }, 1500); }).catch(function () { done(null, '撮れませんでした'); });
+  }).catch(function () { camBusy = false; cb(null, 'カメラの許可がありません'); });
+}
+function camTick(now) {
+  var c = camCfg(); if (!c.on || camBusy) return;
+  var hh = pad(now.getHours()) + ':' + pad(now.getMinutes()), day = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  if (c.times.indexOf(hh) < 0 || $('sheet').classList.contains('show')) return;
+  var key = day + ' ' + hh; if (ls('pon.cam.done') === key) return; ls('pon.cam.done', key);
+  camShot(function (b, err) { if (!b) { toast(err || '撮れませんでした'); return; } uploadPhoto(b, 'auto', function () {}); });
+}
+function hmToMs(s) { var p = s.split(':'), d = new Date(); d.setHours(Number(p[0]), Number(p[1]), 0, 0); return d.getTime(); }
+function hhmm(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function camTimesSave(ts) { var c = camCfg(); ts = ts.filter(function (t, i) { return ts.indexOf(t) === i; }).sort(); camSave({ on: c.on, times: ts }); }
+function openCamSettings() {
+  var c = camCfg();
+  var rows = c.times.map(function (t, i) { return '<div class="rowl"><button class="v" data-ct="' + i + '">' + t + '　›</button><button class="chip" data-rm="' + i + '" style="flex:none;min-height:36px;padding:6px 12px">消す</button></div>'; }).join('');
+  openSheet('<div class="ph"><h3>インカメで自動撮影</h3><button class="x" id="cBack">戻る</button></div>' +
+    '<div class="rowl"><span class="k">自動撮影</span><button class="v" id="cOn">' + (c.on ? 'オン' : 'オフ') + '</button></div>' +
+    '<div class="label" style="margin-top:10px">撮る時刻（毎日）</div>' + (rows || '<div class="note2">時刻がまだありません</div>') +
+    '<div class="acts" style="margin-top:8px"><button class="btn" id="cAdd">時刻を足す</button><button class="btn" id="cTest">試し撮り</button></div>' +
+    '<div class="note2">この画面が開いている間だけ撮れます（壁のiPad用）。最初にカメラの許可が出ます。撮った写真は、アルバムの「インカメ」に入り、家族以外には見えません。「試し撮り」は撮れるかの確認で、保存しません。</div>');
+  $('cBack').onclick = openSettings;
+  $('cOn').onclick = function () { c.on = !c.on; camSave({ on: c.on, times: c.times }); this.textContent = c.on ? 'オン' : 'オフ'; if (c.on) toast('設定したカメラの許可が出たら「許可」を押してください。「試し撮り」で確認できます'); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ct]'), function (b) {
+    b.onclick = function () {
+      var i = Number(b.dataset.ct);
+      pickTime({ title: '撮る時刻', dayless: true, value: hmToMs(camCfg().times[i]), backLabel: '戻る', onBack: openCamSettings,
+        onOk: function (t) { var ts = camCfg().times.slice(); ts[i] = hhmm(t); camTimesSave(ts); openCamSettings(); } });
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rm]'), function (b) {
+    b.onclick = function () { var ts = camCfg().times.slice(); ts.splice(Number(b.dataset.rm), 1); camTimesSave(ts); openCamSettings(); };
+  });
+  $('cAdd').onclick = function () {
+    pickTime({ title: '撮る時刻を足す', dayless: true, value: hmToMs('12:00'), backLabel: '戻る', onBack: openCamSettings,
+      onOk: function (t) { var ts = camCfg().times.slice(); ts.push(hhmm(t)); camTimesSave(ts); openCamSettings(); } });
+  };
+  $('cTest').onclick = function () {
+    var b = this; b.textContent = '撮っています…';
+    camShot.onfull = function (full) { openSheet('<div class="ph"><h3>試し撮り（保存していません）</h3><button class="x" data-close>閉じる</button></div><div class="pbig" style="background-image:url(' + full + ')"></div><div class="acts"><button class="btn pri" id="ctBack">もどる</button></div>'); $('ctBack').onclick = openCamSettings; };
+    camShot(function (bb, err) { camShot.onfull = null; if (!bb) { b.textContent = '試し撮り'; toast(err || '撮れませんでした'); } });
+  };
+}
+
+/* その他（たまに使う記録） */
+/* その他：記録の種類だけ（設定・アルバム・成長などは上のアイコンへ） 2026-11-17 */
+/* その他：記録の種類と、アプリの機能（アルバム・設定・音声案内）。2026-11-17 整理 */
+function openTemp() {
+    openSheet('<div class="ph"><h3>体温</h3><button class="x" data-close>閉じる</button></div><div class="stepper"><button id="tM">−</button><div class="val"><input id="tIn" type="number" inputmode="decimal" step="0.1" value="36.8" style="width:130px;font:inherit;text-align:center;border:0;background:transparent;color:inherit;-webkit-user-select:text;user-select:text"><small>℃</small></div><button id="tP">＋</button></div><div class="acts"><button class="btn" data-close>キャンセル</button><button class="btn pri" id="tSaveT">記録する</button></div>');
+    var st = function (d) { $('tIn').value = (Math.round((Number($('tIn').value || 0) + d) * 10) / 10).toFixed(1); };
+    $('tM').onclick = function () { st(-0.1); }; $('tP').onclick = function () { st(0.1); };
+    $('tSaveT').onclick = function () { var v = Number($('tIn').value); if (!(v > 30 && v < 45)) { toast('体温を入れてください'); return; } closeSheet(); act({ a: 'add', t: 'temp', amt: v }); };
+}
+function openNote() {
+    openSheet('<div class="ph"><h3>メモ</h3><button class="x" data-close>閉じる</button></div><textarea class="noteIn" id="mNote" rows="3" placeholder="気づいたこと"></textarea><div class="acts"><button class="btn" data-close>キャンセル</button><button class="btn pri" id="mSaveN">記録する</button></div>');
+    $('mSaveN').onclick = function () { var v = $('mNote').value.trim(); if (!v) { toast('メモを入れてください'); return; } closeSheet(); act({ a: 'add', t: 'memo', note: v }); };
+}
+/* 引き継ぎメモ（電光掲示板。保存から10時間で消える） */
+var MEMO_COLORS = { amber: '#ffb224', green: '#59e08a', red: '#ff6b5e', blue: '#6fbaff', white: '#f2f2f2' };
+var memoShown = null;
+function liveMemos() { var t = Date.now(); return ((S && S.memos) || []).filter(function (m) { return m.exp > t; }).sort(function (a, b) { return b.exp - a.exp; }); }
+function renderMemo() {
+  var ms = liveMemos(), key = ms.map(function (m) { return m.text + '|' + m.color; }).join('||');
+  if (key === memoShown) return;
+  memoShown = key;
+  var b = $('memoBtn');
+  if (!ms.length) { b.className = 'memo empty'; b.innerHTML = '<span>引き継ぎメモ（タップで書く）</span>'; return; }
+  b.className = 'memo run n' + ms.length;
+  b.innerHTML = ms.map(function (m) {
+    var at = new Date(m.exp - 10 * 3600000), txt = pad(at.getHours()) + ':' + pad(at.getMinutes()) + '　' + m.text;
+    return '<div class="mline" style="color:' + (MEMO_COLORS[m.color] || MEMO_COLORS.amber) + '"><span style="--mdur:' + Math.max(9, 7 + m.text.length * 0.5 * (ms.length === 1 ? 1.4 : 1)) + 's"></span></div>';
+  }).join('');
+  Array.prototype.forEach.call(b.querySelectorAll('.mline span'), function (sp, i) { var m = ms[i], at = new Date(m.exp - 10 * 3600000); sp.textContent = pad(at.getHours()) + ':' + pad(at.getMinutes()) + '　' + m.text; });
+}
+function openMemo() {
+  var ms = liveMemos(), slots = [ms[0] || null, ms[1] || null], colors = [slots[0] ? slots[0].color : 'amber', slots[1] ? slots[1].color : 'green'];
+  var block = function (i) {
+    var m = slots[i], left = m ? Math.max(0, Math.round((m.exp - Date.now()) / 360000) / 10) : 0;
+    return '<div class="label" style="margin-top:' + (i ? 14 : 4) + 'px;display:flex;justify-content:space-between;align-items:center"><span>' + (m ? (i === 0 && slots[1] ? '新しいメモ' : i === 1 ? '古いメモ' : 'メモ') : 'メモ' + (i + 1)) + (m ? '　' + (function () { var at = new Date(m.exp - 10 * 3600000); return pad(at.getHours()) + ':' + pad(at.getMinutes()); })() + 'に保存（あと約' + left + '時間で消えます）' : '') + '</span>' + (m ? '<button class="memoDelOne" data-del="' + i + '" style="color:var(--alert);font-size:13px;font-weight:600;padding:4px 10px;border-radius:10px;background:var(--chip)">このメモを消す</button>' : '') + '</div><textarea class="noteIn" id="memoIn' + i + '" rows="2" maxlength="200" placeholder="' + (i ? '2つ目（なくてもよい）' : '例：3時にミルク60飲んだ。次は左から') + '"></textarea><div class="swatches" data-slot="' + i + '">' +
+      Object.keys(MEMO_COLORS).map(function (k) { return '<button data-mc="' + k + '" aria-label="' + k + '" class="' + (k === colors[i] ? 'on' : '') + '" style="background-color:' + MEMO_COLORS[k] + '"></button>'; }).join('') + '</div>';
+  };
+  openSheet('<div class="ph"><h3>引き継ぎメモ</h3><button class="x" data-close>閉じる</button></div><div class="label">次に見る人への一言。2つまで書けます。それぞれ保存から10時間で消えます</div>' + block(0) + block(1) +
+    '<div class="acts">' + (ms.length ? '<button class="btn dng" id="memoDel">全部消す</button>' : '') + '<button class="btn" data-close>キャンセル</button><button class="btn pri" id="memoSave">保存</button></div>', true);
+  [0, 1].forEach(function (i) { $('memoIn' + i).value = slots[i] ? slots[i].text : ''; });
+  Array.prototype.forEach.call(document.querySelectorAll('.swatches[data-slot]'), function (sw) {
+    sw.onclick = function (ev) { var x = ev.target.closest('[data-mc]'); if (!x) return; colors[Number(sw.dataset.slot)] = x.dataset.mc; Array.prototype.forEach.call(sw.children, function (c) { c.classList.toggle('on', c === x); }); };
+  });
+  var save = function (t0, t1) {
+    closeSheet(); toast('保存しています…');
+    call({ a: 'set', k: 'memos', t0: t0, c0: colors[0], t1: t1, c1: colors[1], withState: 1 }, function (r) { toast(r && r.ok ? (t0 || t1 ? 'メモを保存しました' : 'メモを消しました') : '保存できませんでした'); if (r && r.state) { S = r.state; render(); } else refresh(); });
+  };
+  var clean = function (i) { return $('memoIn' + i).value.replace(/\s+/g, ' ').trim(); };
+  $('memoSave').onclick = function () {
+    var a = clean(0), b2 = clean(1);
+    if (!a && b2) { a = b2; b2 = ''; colors = [colors[1], colors[0]]; }
+    if (!a && !ms.length) { toast('メモを入れてください'); return; }
+    save(a, b2);
+  };
+  if (ms.length) $('memoDel').onclick = function () { save('', ''); };
+  // 片方だけ消す：もう片方は書いてある内容のまま残す（消える時刻もそのまま）
+  Array.prototype.forEach.call(document.querySelectorAll('.memoDelOne'), function (btn) {
+    btn.onclick = function () {
+      var k = Number(btn.dataset.del), other = 1 - k, keepTxt = slots[other] ? slots[other].text : '';
+      if (other === 0) save(keepTxt, ''); else { colors = [colors[1], colors[0]]; save(keepTxt, ''); }
+    };
+  });
+}
+laneClick('laneFeed', ['breast', 'milk', 'pump', 'pee', 'poop', 'both', 'spit', 'bath']);
+try { speechSynthesis.getVoices(); } catch (e) {}
+updateVoiceBtn();
+setView(ls('pon.view'));
+function openSetup() {
+  openSheet('<div class="ph"><h3>はじめの設定</h3></div><div class="label">PONログのリンクを、ここに貼ってください（LINEで送られたリンク）</div><textarea class="noteIn" id="cfgIn" rows="4" placeholder="https://zukuyo.github.io/pon-board/#key=…"></textarea><div class="err" id="cfgErr"></div><div class="acts"><button class="btn pri" id="cfgSave">保存して開く</button></div>', true);
+  $('sheet').onclick = null;
+  $('cfgSave').onclick = function () {
+    var t = $('cfgIn').value, i = t.indexOf('#'), h = {};
+    if (i >= 0) t.slice(i + 1).split('&').forEach(function (kv) { var j = kv.indexOf('='); if (j > 0) h[kv.slice(0, j)] = decodeURIComponent(kv.slice(j + 1).trim()); });
+    if (!h.key || !h.exec) { $('cfgErr').textContent = 'リンクが正しくないようです。LINEのリンクを、そのまま貼ってください'; return; }
+    try { localStorage.setItem('pon.cfg', JSON.stringify({ key: h.key, exec: h.exec })); } catch (e) {}
+    location.hash = '#key=' + encodeURIComponent(h.key) + '&exec=' + encodeURIComponent(h.exec); location.reload();
+  };
+}
+if (!KEY || !EXEC) { hideBoot(); openSetup(); } else {
+  tick(); refresh();
+  setInterval(tick, 1000);
+  setInterval(refresh, 30000);
+  loadTile(); setInterval(loadTile, 3600000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { refresh(); checkAnnounce(); } });
+}
+</script>
+</body>
+</html>
