@@ -497,9 +497,9 @@
   .v2 .clock { font-weight: 700; letter-spacing: -0.04em; touch-action: none; }
   .v2 .vsw { align-self: center; margin: 2px 0 4px; padding: 3px; border-radius: 12px; }
   .v2 .vsw button { padding: 7px 14px; font-size: 13.5px; border-radius: 9px; }
-  .v2 .tl { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .v2 .tl { flex: none; display: flex; flex-direction: column; }
   .v2 .tl .plot { background: var(--card); border-radius: 22px; padding: 12px 14px; box-shadow: var(--shadow); border: 1px solid var(--line); flex: none; min-height: 150px; }
-  .v2 .tl.vclock .dials { display: flex; justify-content: center; grid-template-columns: none; }
+  .v2 .tl.vclock .dials { display: flex; justify-content: center; grid-template-columns: none; flex: none; height: min(86vw, 380px); }
   .v2 .tl.vclock .dials svg { width: auto; max-width: 100%; height: 100%; aspect-ratio: 1; }
   .v2 .stats { flex: none; }
 
@@ -580,6 +580,8 @@
 
   @media (orientation: landscape) and (min-width: 800px) {
     .wrap.v2 { grid-template-columns: 0.82fr 1fr; }
+    .v2 .tl { flex: 1 1 0; min-height: 0; }
+    .v2 .tl.vclock .dials { flex: 1 1 0; height: auto; min-height: 0; }
     .v2 .colR .recentcard { flex: 1 1 0; min-height: 90px; }
   }
   @media (max-width: 700px) {
@@ -591,7 +593,6 @@
     .tabbar .voiceTab { padding: 9px; }
     .toast.rec { flex-wrap: wrap; left: 12px; right: 12px; transform: translate(0, 220%); }
     .toast.rec.show { transform: none; }
-    .v2 .tl.vclock .dials { height: 320px; flex: none; }
   }
 </style>
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
