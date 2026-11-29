@@ -1373,9 +1373,8 @@ function growthDual(kind, range) {
     for (var mo = 0; mo <= nm; mo += stp) ticks.push([birth + mo * MO, mo === 0 ? '誕生' : mo + 'か月']);
   } else {
     t1 = now + DAY; t0 = Math.max(birth - DAY, t1 - 31 * DAY);
-    for (var tt = t1 - DAY; tt >= t0; tt -= 7 * DAY) ticks.push([tt, md(tt)]);
-    var dz = new Date(t1); dz.setHours(0, 0, 0, 0);
-    for (var dt = dz.getTime(); dt >= t0; dt -= DAY) dayLines.push(dt);
+    var dz = new Date(now); dz.setHours(0, 0, 0, 0);  /* 日付の線は0時にそろえる。文字は今日から1週ごと */
+    for (var dt = dz.getTime(), di = 0; dt >= t0; dt -= DAY, di++) { if (di % 7) dayLines.push(dt); else ticks.push([dt, md(dt)]); }
   }
   var g = GROW[kind], data = ((kind === 'weight' ? S && S.growth : S && S.growthH) || []).filter(function (e) { return e.t >= t0 && e.t <= t1; }).sort(function (a, b) { return a.t - b.t; });
   var color = kind === 'weight' ? 'var(--breast)' : 'var(--pee)';
