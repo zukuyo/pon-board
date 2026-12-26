@@ -598,6 +598,28 @@
     .tabbar .tab { width: auto; flex: 1; }
     .tabbar .voiceTab span { display: none; }
     .tabbar .voiceTab { padding: 9px; }
+    /* スマホ：字が枠から出ない・指で押せる大きさに（2026-12-26 点検） */
+    .tabbar { background: var(--sheet); }
+    .v2 .hero, .v2 .hero.hasLR { padding: 10px 14px 12px; grid-template-columns: 1.2fr 1fr; }
+    .v2 .since, .v2 .nextT, .v2 .since.long { height: 44px; font-size: 40px; }
+    .v2 .since.long { font-size: 34px; }
+    .v2 .since small { font-size: 12px; margin: 0 3px 0 2px; }
+    .v2 .nextBlk { padding-left: 12px; }
+    .v2 .r2 { gap: 8px; height: 68px; }
+    .v2 .r2 .rec { padding: 6px 7px; }
+    .v2 .r2 .rBig { font-size: 17px; }
+    .v2 .r2 .rBig .dot { width: 10px; height: 10px; margin-right: 5px; }
+    .v2 .r2 .rSub { font-size: 11px; letter-spacing: -.02em; }
+    .v2 .rec.milk .rBig { font-size: 20px; }
+    .v2 .rhead button { min-height: 38px; padding: 4px 12px; }
+    .v2 .nextLbl, .v2 .nos { position: relative; }
+    .v2 .nextLbl::after { content: ''; position: absolute; inset: -9px -12px; }
+    .v2 .nos { padding: 6px 10px; }
+    .v2 .nos::after { content: ''; position: absolute; inset: -9px -8px -4px; }
+    .wheels .unitl:last-child { padding-right: 16px; }
+    #adType button { font-size: 13.5px; padding: 4px 2px; white-space: nowrap; }
+    #adType .dot { margin-right: 4px !important; }
+    .bigpick.three button { font-size: 20px; padding-left: 2px; padding-right: 2px; white-space: nowrap; }
   }
 </style>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -652,14 +674,14 @@ var VCLIP = { 'ミルクの時間を5分過ぎています': 'SUQzBAAAAAAAIlRTU0
       <div class="blk nextBlk"><button class="nextLbl" id="nextLbl" aria-label="次の授乳を今回だけ変える"><span id="nextLblTxt">次の授乳</span><b class="chev">›</b></button><div class="nextT" id="nextT">--:--</div><div class="nextSub" id="nextSub"></div></div>
     </div>
     <button class="memo empty" id="memoBtn" aria-label="引き継ぎメモ"><span>引き継ぎメモ（タップで書く）</span></button>
-    <div class="secLbl">記録する<span>押すとすぐ記録。直すのは、記録したあと上に出る帯から</span></div>
+    <div class="secLbl">記録する<span>押すとすぐ記録。直すのは、上に出る帯から</span></div>
     <div class="r1">
       <div class="rec breast" id="brCard"></div>
       <button class="rec milk" data-open="milk"><span class="rBig"><i class="dot" style="background:var(--milk);box-shadow:inset 0 0 0 1.5px var(--milkEdge)"></i>ミルク</span><span class="rSub" id="milkSub"></span></button>
     </div>
     <div class="r2">
       <button class="rec pee" data-a="add" data-t="pee"><span class="rBig"><i class="dot" style="background:var(--pee)"></i>おしっこ</span></button>
-      <button class="rec poop" data-open="poop"><span class="rBig"><i class="dot" style="background:var(--poop)"></i>うんち</span><span class="rSub">押すと量を選べます</span></button>
+      <button class="rec poop" data-open="poop"><span class="rBig"><i class="dot" style="background:var(--poop)"></i>うんち</span><span class="rSub">量を選べます</span></button>
       <button class="rec both" data-open="both"><span class="rBig"><i class="dot" style="background:linear-gradient(180deg,var(--pee) 50%,var(--poop) 50%)"></i>両方</span><span class="rSub">おしっこ＋うんち</span></button>
     </div>
     <div class="chips2"><span class="chipLbl">ほかの記録</span>
@@ -853,7 +875,7 @@ function renderHero() {
   $('since').innerHTML = '<span>' + (mAll >= 60 ? Math.floor(mAll / 60) + '<small>時間</small>' + pad(mAll % 60) + '<small>分</small>' : mAll + '<small>分</small>') + '</span>';
   var next = nextFeedMs(), rem = next - now;
   $('nextT').textContent = hm(next);
-  $('nextSub').textContent = (rem > 0 ? 'あと ' + durJa(rem) : durJa(-rem) + ' 過ぎています');
+  $('nextSub').textContent = (rem > 0 ? 'あと ' + durJa(rem) : durJa(-rem) + (innerWidth < 420 ? ' 過ぎ' : ' 過ぎています'));
   $('nextLbl').classList.toggle('once', !!S.nextOnce); $('nextLblTxt').textContent = S.nextOnce ? '次の授乳（今回だけ）' : S.bathShortActive ? '次の授乳（お風呂 −' + S.bathShortActive + '分）' : '次の授乳';
   // 予定から10分過ぎても授乳していなければ赤く点滅（毎秒つけ外しすると点滅が途切れるので、変わるときだけ切り替える）2026-11-14
   var late = rem <= -10 * 60000;
@@ -1371,7 +1393,7 @@ function growthSpan(range) {
   if (range !== 'm') {
     var nm = range === 'y2' ? 24 : range === 'y' ? 12 : 3, stp = range === 'y2' ? 3 : 1;
     t0 = birth; t1 = birth + nm * MO;
-    for (var mo = 0; mo <= nm; mo += stp) ticks.push([birth + mo * MO, mo === 0 ? '誕生' : mo === nm ? mo + 'か月' : mo]);
+    for (var mo = 0; mo <= nm; mo += stp) ticks.push([birth + mo * MO, mo === 0 ? '誕生' : mo === nm ? mo + 'か月' : nm === 12 && mo === 11 && innerWidth < 420 ? '' : mo]);
   } else {
     t1 = now + DAY; t0 = Math.max(birth - DAY, t1 - 31 * DAY);
     var dz = new Date(now); dz.setHours(0, 0, 0, 0);  /* 日付の線は0時にそろえる。文字は今日から1週ごと */
@@ -1999,7 +2021,7 @@ function openHistory(dayMs) {
       if (e.type === 'poop' || e.type === 'both') c.poop++;
     });
     if (!HIST.length) { $('hBody').innerHTML = '<div class="note2" style="margin:14px 0">この日の記録はありません</div>'; return; }
-    $('hBody').innerHTML = '<div class="label" style="margin:8px 0 2px">授乳 ' + c.feed + '回　ミルク・搾乳 ' + c.ml + 'ml　おしっこ ' + c.pee + '回　うんち ' + c.poop + '回</div><div class="pick">' +
+    $('hBody').innerHTML = '<div class="label" style="margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:0 12px"><span>授乳 ' + c.feed + '回</span><span>ミルク・搾乳 ' + c.ml + 'ml</span><span>おしっこ ' + c.pee + '回</span><span>うんち ' + c.poop + '回</span></div><div class="pick">' +
       HIST.map(function (e) { return '<button data-edit="' + e.id + '"><span><i class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;background:' + (COLORS[e.type] || 'var(--grid3)') + '"></i>' + hm(e.t) + '　' + evText(e) + (e.note ? '　' + e.note : '') + '</span>' + CHEV + '</button>'; }).join('') + '</div>';
   });
 }
