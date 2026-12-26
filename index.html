@@ -652,6 +652,28 @@
     .v2 .side.sm { font-size: 16px; }
     .toast:not(.rec) { bottom: calc(var(--tb) + 186px); width: max-content; max-width: calc(100vw - 32px); }
   }
+  /* 健診用のまとめ */
+  .ckh { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 700; margin: 4px 0 10px; }
+  .ckh span { font-size: 13px; color: var(--sub); }
+  .ckgs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .ckg { background: var(--chip); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; }
+  .ckg span, .ckg i { font-size: 12.5px; font-style: normal; font-weight: 600; color: var(--sub); line-height: 1.5; }
+  .ckg b { font-size: 25px; }
+  .ckt { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 6px 0; }
+  .ckt th, .ckt td { padding: 7px 2px; text-align: center; font-size: 14.5px; border-bottom: 1px solid var(--line); }
+  .ckt th { font-size: 12px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+  .ckt .av td { font-size: 19px; font-weight: 700; }
+  .ckt .av { background: var(--chip); }
+  @media print {
+    @page { size: A4 portrait; margin: 14mm; }
+    html, body, body.night { background: #fff !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding: 0 !important; }
+    body:has(#ck) > *:not(#sheet), body:has(#ck) .acts, body:has(#ck) .ph { display: none !important; }
+    .sheet.show { position: static; background: none; display: block; animation: none; }
+    .panel { max-width: none !important; width: 100% !important; max-height: none !important; overflow: visible !important; padding: 0 !important; box-shadow: none; animation: none; background: #fff !important; }
+    #ck { --ink: #15171c; --sub: #555b68; --line: #ccd0d8; --chip: #f1f3f7; color: #15171c; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    #ck svg { display: block; margin: 0 auto; width: auto; height: auto; max-width: 100%; max-height: 105mm; break-inside: avoid; }
+    .sheet.show, .panel { min-height: 0 !important; height: auto !important; border-radius: 0; }
+  }
 </style>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -1505,7 +1527,7 @@ function growthBoth(range) {
 }
 function growthBlock(kind) {
   var rg = ls('pon.grange'); if (['m', 'q', 'y', 'y2'].indexOf(rg) < 0) rg = 'y';
-  return '<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px"><div class="segc gr" id="gRange"><button data-gr="m" class="' + (rg === 'm' ? 'on' : '') + '">1か月</button><button data-gr="q" class="' + (rg === 'q' ? 'on' : '') + '">3か月</button><button data-gr="y" class="' + (rg === 'y' ? 'on' : '') + '">1歳</button><button data-gr="y2" class="' + (rg === 'y2' ? 'on' : '') + '">2歳</button></div></div><div id="gChart"></div><div class="note2" style="margin-top:2px">うすい帯＝男の子の94%が入る範囲、点線＝真ん中（厚労省 平成22年調査）</div>';
+  return '<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px">' + (kind === 'both' ? '<button id="ckGo" style="margin-right:auto;color:var(--accent);font-size:14px;font-weight:700;min-height:40px;white-space:nowrap">健診用 ›</button>' : '') + '<div class="segc gr" id="gRange"><button data-gr="m" class="' + (rg === 'm' ? 'on' : '') + '">1か月</button><button data-gr="q" class="' + (rg === 'q' ? 'on' : '') + '">3か月</button><button data-gr="y" class="' + (rg === 'y' ? 'on' : '') + '">1歳</button><button data-gr="y2" class="' + (rg === 'y2' ? 'on' : '') + '">2歳</button></div></div><div id="gChart"></div><div class="note2" style="margin-top:2px">うすい帯＝男の子の94%が入る範囲、点線＝真ん中（厚労省 平成22年調査）</div>';
 }
 function bindGrowthRange(kind) {
   Array.prototype.forEach.call(document.querySelectorAll('#gRange [data-gr]'), function (b) {
@@ -1514,12 +1536,41 @@ function bindGrowthRange(kind) {
 }
 function growSeg(kind) { return '<div class="segc" id="gKind">' + [['both', '両方'], ['weight', '体重'], ['height', '身長']].map(function (k) { return '<button data-gk="' + k[0] + '" class="' + (kind === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>'; }
 function bindGrowSeg() { $('gKind').onclick = function (ev) { var x = ev.target.closest('[data-gk]'); if (x) openGrowth(x.dataset.gk); }; }
+/* 健診で見せる1枚：体重・身長と、きのうまでの7日間の1日あたり。2026-12-26 */
+function feedCount(ev) { var n = 0, end = -Infinity; ev.forEach(function (e) { if (e.type !== 'breast' && e.type !== 'milk' && e.type !== 'pump') return; if (e.t - end > 30 * 60000) n++; end = Math.max(end, e.end || e.t); }); return n; }  /* 30分以内に続いた授乳は1回（GASの数え方と同じ） */
+function checkupDays(ev, d0) {
+  return [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+    var a = d0 + i * 86400000, x = ev.filter(function (e) { return e.t >= a && e.t < a + 86400000; }).sort(function (p, q) { return p.t - q.t; });
+    var cnt = function () { var k = arguments; return x.filter(function (e) { return Array.prototype.indexOf.call(k, e.type) >= 0; }).length; }, sum = function (t, f) { return x.reduce(function (n, e) { return n + (t.indexOf(e.type) >= 0 ? Number(e[f]) || 0 : 0); }, 0); };
+    return { d: a, any: x.length, feed: feedCount(x), min: sum(['breast'], 'min'), ml: sum(['milk', 'pump'], 'amt'), pee: cnt('pee', 'both'), poop: cnt('poop', 'both') };
+  });
+}
+function openCheckup() {
+  var d0 = S.dayStart - 7 * 86400000, tok = ++histTok;
+  var grow = function (k) {
+    var d = ((k === 'weight' ? S.growth : S.growthH) || []).slice().sort(function (a, b) { return a.t - b.t; }), b = d[d.length - 1], a = d[d.length - 2]; if (!b) return '<div class="ckg"><span>' + GROW[k].label + '</span><b>—</b><i>まだ記録がありません</i></div>';
+    var n = a ? Math.round((startOfDay(b.t) - startOfDay(a.t)) / 86400000) : 0, df = a ? b.amt - a.amt : 0;
+    return '<div class="ckg"><span>' + GROW[k].label + '</span><b>' + fmtG(k, b.amt) + '</b><i>' + md(b.t) + 'に測定' + (n > 0 ? '<br>' + md(a.t) + 'から ' + (df < 0 ? '−' : '+') + fmtG(k, Math.abs(df)) + (k === 'weight' ? '<br>1日あたり ' + (df < 0 ? '−' : '+') + Math.round(Math.abs(df) / n) + 'g' : '') : '') + '</i></div>';
+  };
+  openSheet('<div class="ph"><h3>健診用のまとめ</h3><button class="x" id="ckBack">戻る</button></div><div id="ck"><div class="ckh">' + (S.child ? S.child.name + '　生後' + Math.floor((S.dayStart - startOfDay(new Date(S.child.birth))) / 86400000) + '日' : '') + '<span>' + new Date().getFullYear() + '/' + md(Date.now()) + ' 現在</span></div><div class="ckgs">' + grow('weight') + grow('height') + '</div><div id="ckB"><div class="note2" style="margin:14px 0">読み込み中…</div></div></div>' +
+    '<div class="acts"><button class="btn" id="ckP">印刷・PDF</button><button class="btn pri" data-close>閉じる</button></div>', true);
+  $('ckBack').onclick = openGrowthAll;
+  $('ckP').onclick = function () { window.print(); };
+  var fail = function (t) { if (tok === histTok && $('ckB')) $('ckB').innerHTML = '<div class="note2" style="margin:14px 0">' + t + '</div>'; };
+  call({ a: 'history', date: ymd(d0), days: 7 }, function (r) {
+    if (tok !== histTok || !$('ckB')) return; if (!r || !r.ok) { fail('読み込めませんでした'); return; }
+    var D = checkupDays(r.events, d0), R = D.filter(function (x) { return x.any; }), n = R.length; if (!n) { fail('この7日間の記録がありません'); return; }
+    var av = function (k, dec) { return (R.reduce(function (s, x) { return s + x[k]; }, 0) / n).toFixed(dec); }, c = [['授乳', 'feed', '回'], ['母乳', 'min', '分'], ['ミルク・搾乳', 'ml', 'ml'], ['おしっこ', 'pee', '回'], ['うんち', 'poop', '回']];
+    $('ckB').innerHTML = '<div class="label">きのうまでの7日間（' + md(d0) + '〜' + md(S.dayStart - 86400000) + '）' + (n < 7 ? '　記録のある' + n + '日で平均' : '') + '</div><table class="ckt"><thead><tr><th></th>' + c.map(function (x) { return '<th>' + x[0] + '<br><small>' + x[2] + '</small></th>'; }).join('') + '</tr></thead><tbody><tr class="av"><th>1日平均</th>' + c.map(function (x) { return '<td>' + av(x[1], x[1] === 'ml' || x[1] === 'min' ? 0 : 1) + '</td>'; }).join('') + '</tr>' +
+      D.slice().reverse().map(function (x) { return '<tr><th>' + md(x.d) + '</th>' + c.map(function (k) { return '<td>' + (x.any ? x[k[1]] : '—') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table><div class="note2">30分以内に続けて飲んだ分は、授乳1回と数えています。母乳の分は、分数を入れた記録だけの合計です。</div><div class="label" style="margin-top:12px">成長曲線（1歳まで）</div>' + growthBoth('y') + '<div class="note2">うすい帯＝男の子の94%が入る範囲（厚労省 平成22年調査）</div>';
+  }, function () { fail('通信できませんでした'); });
+}
 function openGrowthAll() {
   var one = function (k) { var d = (k === 'weight' ? S && S.growth : S && S.growthH) || [], e = d.slice().sort(function (a, b) { return b.t - a.t; })[0]; return '<span>' + GROW[k].label + ' <b style="font-size:22px;color:var(--ink)">' + (e ? fmtG(k, e.amt) : '—') + '</b>' + (e ? '　' + md(e.t) : '') + '</span>'; };
   openSheet('<div class="ph"><h3>成長の記録</h3><button class="x" data-close>閉じる</button></div>' + growSeg('both') + '<div style="display:flex;flex-wrap:wrap;gap:2px 22px;color:var(--sub);font-size:13.5px;font-weight:600;align-items:baseline">' + one('weight') + one('height') + '</div>' + growthBlock('both') +
     '<div class="acts"><button class="btn" id="gSaveW">体重を記録</button><button class="btn" id="gSaveH">身長を記録</button></div>');
   $('gChart').innerHTML = growthDual('both', document.querySelector('#gRange .on').dataset.gr);
-  bindGrowSeg(); bindGrowthRange('both');
+  bindGrowSeg(); bindGrowthRange('both'); $('ckGo').onclick = openCheckup;
   [['gSaveW', 'weight'], ['gSaveH', 'height']].forEach(function (x) { $(x[0]).onclick = function () { var d = ((x[1] === 'weight' ? S.growth : S.growthH) || []).slice().sort(function (a, b) { return b.t - a.t; }); openGrowthInput(x[1], d.length ? Number(d[0].amt) : GROW[x[1]].def, 'both'); }; });
 }
 function openGrowth(kind) {
@@ -1889,6 +1940,47 @@ function openAlarmSettings() {
   $('sPre').onclick = function (ev) { var x = ev.target.closest('[data-pre]'); if (!x) return; SND.pre = x.dataset.pre; ls('pon.snd.pre', SND.pre); Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === x); }); audioCtx(); playPre(SND.vol / 100); };
   drawAlarms();
 }
+/* 閉じていても届く通知（この端末だけ）。送るのは Cloudflare の pon-api。2026-12-26 */
+var PUSH_AT = [[-10, '10分前'], [-5, '5分前'], [0, 'ちょうど'], [10, '10分過ぎ']];
+function pushOff() { var v = ls('pon.push'); return v === null || v === '' ? null : Number(v); }
+function pushLbl(o) { return PUSH_AT.filter(function (x) { return x[0] === o; })[0][1]; }
+function pushOk() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function pushReg() { return navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }); }
+function pushCall(op, sub, off) { var j = sub ? sub.toJSON() : { keys: {} }; return new Promise(function (ok, ng) { cfPost('/push', { op: op, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, off: off }, function (r) { if (r) ok(r); else ng(new Error('通信できませんでした')); }); }); }
+function pushOn(off) {
+  return pushReg().then(function (reg) {
+    return reg.pushManager.getSubscription().then(function (s) {
+      return s || pushCall('key').then(function (r) {
+        var b = atob(r.pub.replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u });
+      });
+    });
+  }).then(function (s) { return pushCall('sub', s, off); }).then(function () { ls('pon.push', String(off)); });
+}
+function pushStop() {
+  return pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return s && pushCall('unsub', s).then(function () { return s.unsubscribe(); }); }).then(function () { ls('pon.push', ''); });
+}
+function openPush() {
+  var o = pushOff(), can = pushOk(), no = can && Notification.permission === 'denied';
+  openSheet('<div class="ph"><h3>閉じていても届く通知</h3><button class="x" id="pBack">戻る</button></div><div class="note2" style="margin:4px 0 12px">PONログを閉じていても、次の授乳の時刻にこの端末へ知らせます。授乳を記録すると、次の時刻に自動で変わります。</div>' +
+    (!can ? '<div class="note2">この開き方では使えません。iPhone・iPadは、ホーム画面に追加した「PONログ」から開いてください。</div>' :
+      no ? '<div class="note2">この端末で、PONログの通知が止められています。iPhoneの「設定」→「通知」→「PONログ」で許可してください。</div>' :
+      '<div class="label">いつ知らせる？</div><div class="segc" id="pAt"><button data-v="" class="' + (o === null ? 'on' : '') + '">オフ</button>' + PUSH_AT.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (o === x[0] ? 'on' : '') + '" style="font-size:14px;padding:6px 2px;white-space:nowrap">' + x[1] + '</button>'; }).join('') + '</div><div class="note2" id="pMsg" style="min-height:20px;margin-top:10px" role="status"></div>') +
+    '<div class="acts">' + (o !== null && can && !no ? '<button class="btn" id="pTest">試しに送る</button>' : '') + '<button class="btn pri" data-close>閉じる</button></div>');
+  $('pBack').onclick = openSettings;
+  var msg = function (t) { if ($('pMsg')) $('pMsg').textContent = t; }, bad = function (e) { if (Notification.permission === 'denied') openPush(); else msg('設定できませんでした（' + (e && e.message || e) + '）'); };
+  if ($('pAt')) $('pAt').onclick = function (ev) {
+    var x = ev.target.closest('[data-v]'); if (!x) return; var v = x.dataset.v;
+    msg('設定しています…');
+    if (v === '') { pushStop().then(openPush, bad); return; }
+    /* iPhoneは、押した直後に許可を聞かないと出ない */
+    Promise.resolve(Notification.requestPermission()).then(function (p) { if (p !== 'granted') throw new Error('通知が許可されていません'); return pushOn(Number(v)); }).then(function () { openPush(); $('pMsg').textContent = pushLbl(Number(v)) + 'に知らせます'; }).catch(bad);
+  };
+  if ($('pTest')) $('pTest').onclick = function () {
+    msg('送っています…');
+    pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return pushCall('test', s); }).then(function (r) { msg(r.status < 300 ? '送りました。数秒で届きます' : '届けられませんでした（' + r.status + '）。いったんオフにして、もう一度選んでください'); }, bad);
+  };
+}
 function openSettings() {
   var dial = ls('pon.dial') === 'classic' ? 'classic' : 'now', nt = ls('pon.night') || 'auto';
   var bd = function (w) { return w ? '<em class="bd ' + (w === 'f' ? 'fam' : 'dev') + '">' + (w === 'f' ? '家族で共通' : 'この端末') + '</em>' : ''; };
@@ -1898,6 +1990,7 @@ function openSettings() {
     '<div class="label">授乳</div><div class="pick">' + row('sIv', '授乳間隔・お風呂のあと', S ? ivTxt(S.notifyMin) : '', 'f') + '</div>' +
     '<div class="label" style="margin-top:14px">お知らせ</div><div class="pick">' +
       row('sVoice', '声の案内', voiceStatus(), 'd', true) +
+      row('sPush', '閉じていても届く通知', pushOff() === null ? 'オフ' : pushLbl(pushOff()), 'd') +
       row('sAlarm', 'アラーム・音量', alarms().filter(function (a) { return a.on; }).length + 'つ オン', 'd') + '</div>' +
     '<div class="label" style="margin-top:14px">声で記録（Siri）</div><div class="pick">' + row('sSiri', '言う言葉の一覧・声を試す', '') + '</div>' +
     '<div class="label" style="margin-top:14px">画面' + bd('d') + '</div>' +
@@ -1908,6 +2001,7 @@ function openSettings() {
     '<div class="acts"><button class="btn pri" data-close>閉じる</button></div>');
   $('sIv').onclick = openInterval;
   $('sVoice').onclick = toggleVoice;
+  $('sPush').onclick = openPush;
   $('sAlarm').onclick = openAlarmSettings;
   $('sSiri').onclick = openVoiceHelp;
   $('sCam').onclick = openCamSettings;
@@ -2411,6 +2505,7 @@ if (!KEY || !EXEC) { hideBoot(); openSetup(); } else {
   tick(); refresh();
   setInterval(tick, 1000);
   setInterval(refresh, 30000);
+  if (pushOff() !== null && pushOk() && Notification.permission === 'granted') pushOn(pushOff()).catch(function () {});  /* 端末側で登録が変わっていても、開くたびに届け直す */
   setInterval(flushOutbox, 15000);
   loadTile(); setInterval(loadTile, 3600000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refresh(); checkAnnounce(); } });
