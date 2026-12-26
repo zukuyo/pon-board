@@ -652,6 +652,11 @@
     .v2 .side.sm { font-size: 16px; }
     .toast:not(.rec) { bottom: calc(var(--tb) + 186px); width: max-content; max-width: calc(100vw - 32px); }
   }
+  .pushAt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pushAt button { min-height: 50px; border-radius: 14px; background: var(--chip); color: var(--ink); font-size: 15.5px; font-weight: 700; white-space: nowrap; }
+  .pushAt button.on { background: var(--accent); color: #fff; }
+  .pushAt button.on::before { content: '✓ '; }
+  #pTest[hidden] { display: none; }
   /* 健診用のまとめ */
   .ckh { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 700; margin: 4px 0 10px; }
   .ckh span { font-size: 13px; color: var(--sub); }
@@ -1941,13 +1946,13 @@ function openAlarmSettings() {
   drawAlarms();
 }
 /* 閉じていても届く通知（この端末だけ）。送るのは Cloudflare の pon-api。2026-12-26 */
-var PUSH_AT = [[-10, '10分前'], [-5, '5分前'], [0, 'ちょうど'], [10, '10分過ぎ']];
-function pushOff() { var v = ls('pon.push'); return v === null || v === '' ? null : Number(v); }
-function pushLbl(o) { return PUSH_AT.filter(function (x) { return x[0] === o; })[0][1]; }
+var PUSH_AT = [[-30, '30分前'], [-10, '10分前'], [-5, '5分前'], [0, 'ちょうど'], [10, '10分過ぎ']];
+function pushOffs() { var v = ls('pon.push'); return v ? v.split(',').map(Number) : []; }
+function pushLbl(a) { return !a.length ? 'オフ' : a.length > 1 ? a.length + 'つ オン' : PUSH_AT.filter(function (x) { return a.indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }).join('・'); }
 function pushOk() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
 function pushReg() { return navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }); }
-function pushCall(op, sub, off) { var j = sub ? sub.toJSON() : { keys: {} }; return new Promise(function (ok, ng) { cfPost('/push', { op: op, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, off: off }, function (r) { if (r) ok(r); else ng(new Error('通信できませんでした')); }); }); }
-function pushOn(off) {
+function pushCall(op, sub, offs) { var j = sub ? sub.toJSON() : { keys: {} }; return new Promise(function (ok, ng) { cfPost('/push', { op: op, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, offs: offs }, function (r) { if (r) ok(r); else ng(new Error('通信できませんでした')); }); }); }
+function pushOn(offs) {
   return pushReg().then(function (reg) {
     return reg.pushManager.getSubscription().then(function (s) {
       return s || pushCall('key').then(function (r) {
@@ -1955,30 +1960,38 @@ function pushOn(off) {
         return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u });
       });
     });
-  }).then(function (s) { return pushCall('sub', s, off); }).then(function () { ls('pon.push', String(off)); });
+  }).then(function (s) { return pushCall('sub', s, offs); }).then(function () { ls('pon.push', offs.join(',')); });
 }
 function pushStop() {
   return pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return s && pushCall('unsub', s).then(function () { return s.unsubscribe(); }); }).then(function () { ls('pon.push', ''); });
 }
 function openPush() {
-  var o = pushOff(), can = pushOk(), no = can && Notification.permission === 'denied';
+  var want = pushOffs(), busy = false, can = pushOk(), no = can && Notification.permission === 'denied';
   openSheet('<div class="ph"><h3>閉じていても届く通知</h3><button class="x" id="pBack">戻る</button></div><div class="note2" style="margin:4px 0 12px">PONログを閉じていても、次の授乳の時刻にこの端末へ知らせます。授乳を記録すると、次の時刻に自動で変わります。</div>' +
     (!can ? '<div class="note2">この開き方では使えません。iPhone・iPadは、ホーム画面に追加した「PONログ」から開いてください。</div>' :
       no ? '<div class="note2">この端末で、PONログの通知が止められています。iPhoneの「設定」→「通知」→「PONログ」で許可してください。</div>' :
-      '<div class="label">いつ知らせる？</div><div class="segc" id="pAt"><button data-v="" class="' + (o === null ? 'on' : '') + '">オフ</button>' + PUSH_AT.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (o === x[0] ? 'on' : '') + '" style="font-size:14px;padding:6px 2px;white-space:nowrap">' + x[1] + '</button>'; }).join('') + '</div><div class="note2" id="pMsg" style="min-height:20px;margin-top:10px" role="status"></div>') +
-    '<div class="acts">' + (o !== null && can && !no ? '<button class="btn" id="pTest">試しに送る</button>' : '') + '<button class="btn pri" data-close>閉じる</button></div>');
+      '<div class="label">いつ知らせる？（いくつでも選べます）</div><div class="pushAt" id="pAt">' + PUSH_AT.map(function (x) { return '<button data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><div class="note2" id="pMsg" style="min-height:20px;margin-top:10px" role="status"></div>') +
+    '<div class="acts">' + (can && !no ? '<button class="btn" id="pTest">試しに送る</button>' : '') + '<button class="btn pri" data-close>閉じる</button></div>');
   $('pBack').onclick = openSettings;
-  var msg = function (t) { if ($('pMsg')) $('pMsg').textContent = t; }, bad = function (e) { if (Notification.permission === 'denied') openPush(); else msg('設定できませんでした（' + (e && e.message || e) + '）'); };
-  if ($('pAt')) $('pAt').onclick = function (ev) {
-    var x = ev.target.closest('[data-v]'); if (!x) return; var v = x.dataset.v;
-    msg('設定しています…');
-    if (v === '') { pushStop().then(openPush, bad); return; }
-    /* iPhoneは、押した直後に許可を聞かないと出ない */
-    Promise.resolve(Notification.requestPermission()).then(function (p) { if (p !== 'granted') throw new Error('通知が許可されていません'); return pushOn(Number(v)); }).then(function () { openPush(); $('pMsg').textContent = pushLbl(Number(v)) + 'に知らせます'; }).catch(bad);
+  if (!can || no) return;
+  var box = $('pAt'), msg = function (t) { if (box.isConnected) $('pMsg').textContent = t; };
+  var draw = function () { Array.prototype.forEach.call(box.children, function (b) { var on = want.indexOf(Number(b.dataset.v)) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); if (box.isConnected) $('pTest').hidden = !want.length; };
+  var bad = function (e) { busy = false; want = pushOffs(); if (!box.isConnected) return; if (Notification.permission === 'denied') openPush(); else { draw(); msg('設定できませんでした（' + (e && e.message || e) + '）'); } };
+  /* 続けて押しても、最後に選んだ形が必ず残るように1つずつ送る */
+  var save = function () {
+    if (busy) return; busy = true; var a = want.slice(); msg('設定しています…');
+    (a.length ? pushOn(a) : pushStop()).then(function () { busy = false; if (a.join() !== want.join()) save(); else msg(a.length ? PUSH_AT.filter(function (x) { return a.indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }).join('・') + 'に知らせます' : 'オフにしました'); }).catch(bad);
   };
-  if ($('pTest')) $('pTest').onclick = function () {
+  draw(); if (!want.length) msg('いまはオフです');
+  box.onclick = function (ev) {
+    var x = ev.target.closest('[data-v]'); if (!x) return; var v = Number(x.dataset.v);
+    want = want.indexOf(v) >= 0 ? want.filter(function (o) { return o !== v; }) : want.concat(v).sort(function (p, q) { return p - q; }); draw();
+    /* iPhoneは、押した直後に許可を聞かないと出ない */
+    Promise.resolve(Notification.requestPermission()).then(function (p) { if (p !== 'granted') throw new Error('通知が許可されていません'); save(); }).catch(bad);
+  };
+  $('pTest').onclick = function () {
     msg('送っています…');
-    pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return pushCall('test', s); }).then(function (r) { msg(r.status < 300 ? '送りました。数秒で届きます' : '届けられませんでした（' + r.status + '）。いったんオフにして、もう一度選んでください'); }, bad);
+    pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return pushCall('test', s); }).then(function (r) { msg(r.status < 300 ? '送りました。数秒で届きます' : '届けられませんでした（' + r.status + '）。全部オフにして、もう一度選んでください'); }).catch(bad);
   };
 }
 function openSettings() {
@@ -1990,7 +2003,7 @@ function openSettings() {
     '<div class="label">授乳</div><div class="pick">' + row('sIv', '授乳間隔・お風呂のあと', S ? ivTxt(S.notifyMin) : '', 'f') + '</div>' +
     '<div class="label" style="margin-top:14px">お知らせ</div><div class="pick">' +
       row('sVoice', '声の案内', voiceStatus(), 'd', true) +
-      row('sPush', '閉じていても届く通知', pushOff() === null ? 'オフ' : pushLbl(pushOff()), 'd') +
+      row('sPush', '閉じていても届く通知', pushLbl(pushOffs()), 'd') +
       row('sAlarm', 'アラーム・音量', alarms().filter(function (a) { return a.on; }).length + 'つ オン', 'd') + '</div>' +
     '<div class="label" style="margin-top:14px">声で記録（Siri）</div><div class="pick">' + row('sSiri', '言う言葉の一覧・声を試す', '') + '</div>' +
     '<div class="label" style="margin-top:14px">画面' + bd('d') + '</div>' +
@@ -2505,7 +2518,7 @@ if (!KEY || !EXEC) { hideBoot(); openSetup(); } else {
   tick(); refresh();
   setInterval(tick, 1000);
   setInterval(refresh, 30000);
-  if (pushOff() !== null && pushOk() && Notification.permission === 'granted') pushOn(pushOff()).catch(function () {});  /* 端末側で登録が変わっていても、開くたびに届け直す */
+  if (pushOffs().length && pushOk() && Notification.permission === 'granted') pushOn(pushOffs()).catch(function () {});  /* 端末側で登録が変わっていても、開くたびに届け直す */
   setInterval(flushOutbox, 15000);
   loadTile(); setInterval(loadTile, 3600000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refresh(); checkAnnounce(); } });
