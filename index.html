@@ -652,10 +652,6 @@
     .v2 .side.sm { font-size: 16px; }
     .toast:not(.rec) { bottom: calc(var(--tb) + 186px); width: max-content; max-width: calc(100vw - 32px); }
   }
-  .pushAt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .pushAt button { min-height: 50px; border-radius: 14px; background: var(--chip); color: var(--ink); font-size: 15.5px; font-weight: 700; white-space: nowrap; }
-  .pushAt button.on { background: var(--accent); color: #fff; }
-  .pushAt button.on::before { content: '✓ '; }
   #pTest[hidden] { display: none; }
   /* 健診用のまとめ */
   .ckh { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 700; margin: 4px 0 10px; }
@@ -1787,13 +1783,13 @@ function updateVoiceBtn() { Array.prototype.forEach.call(document.querySelectorA
 var OVER_CH = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 function overTxt(m) { var h = Math.floor(m / 60), r = m % 60; return (h ? h + '時間' : '') + (r ? r + '分' : ''); }
 /* アラームは何個でも。各アラームは「次回授乳の時刻から何分前・後に鳴るか」（2026-11-17 作り直し） */
-var ALARM_CH = [-60, -45, -30, -20, -15, -10, -5, 0, 5, 10, 15, 20, 30, 45, 60, 75, 90, 105, 120, 150, 180];
 var ALARM_MAX = 10;
 function alarmsDef() { return [{ id: 'a1', on: true, min: -5, loud: false }, { id: 'a2', on: true, min: 0, loud: false }, { id: 'a3', on: true, min: 10, loud: false }, { id: 'a4', on: true, min: 60, loud: true }]; }
 function alarms() { try { var a = JSON.parse(ls('pon.alarms') || 'null'); if (Array.isArray(a)) return a; } catch (e) {} return alarmsDef(); }
 function saveAlarms(a) { ls('pon.alarms', JSON.stringify(a)); }
-function alarmText(al) { return al.min < 0 ? ((S && S.announceText) || 'もうすぐミルクの時間です') : al.min === 0 ? 'ミルクの時間です' : 'ミルクの時間を' + overTxt(al.min) + '過ぎています'; }
-function alarmLabel(al) { return al.min < 0 ? (-al.min) + '分前' : al.min === 0 ? '予定の時刻' : overTxt(al.min) + '過ぎ'; }
+/* 声は録音のある分数だけ言う。ほかの分数は「ミルクの時間です」（iPadの読み上げは音量が効かないため） */
+function alarmText(al) { var t = 'ミルクの時間を' + overTxt(al.min) + '過ぎています'; return al.min < 0 ? ((S && S.announceText) || 'もうすぐミルクの時間です') : al.min > 0 && (window.VCLIP || {})[t] ? t : 'ミルクの時間です'; }
+function alarmLabel(al) { return offTxt(al.min); }
 /* 鳴らすべきアラーム（時刻が来ていて、まだ鳴らしていないもの）。2時間より前のものは鳴らさず捨てる */
 function firedList() { try { return JSON.parse(ls('pon.alarm.fired') || '[]'); } catch (e) { return []; } }
 function markFired(key) { var f = firedList(); if (f.indexOf(key) < 0) f.push(key); ls('pon.alarm.fired', JSON.stringify(f.slice(-80))); }
@@ -1804,6 +1800,7 @@ function alarmDue(now) {
     if (!al.on) return;
     var T = S.nextFeedAt + al.min * 60000, key = S.nextFeedAt + '|' + al.id;
     if (now < T || fired.indexOf(key) >= 0) return;
+    if (T <= feedFrom()) return;  /* 前の授乳より前になる分は鳴らさない */
     if (now - T > 2 * 3600000) { markFired(key); return; }
     out.push({ al: al, T: T, key: key });
   });
@@ -1877,16 +1874,32 @@ function playAlert(al, done) {
   else playTone(kind, alVol(al));
   if (done) setTimeout(done, kind === 'voice' ? pd + 3000 : 2500);
 }
-function offTxt(m) { return m < 0 ? (-m) + '分前' : m > 0 ? m + '分後' : 'ちょうど'; }
+function offTxt(m) { return m < 0 ? overTxt(-m) + '前' : m > 0 ? overTxt(m) + '過ぎ' : 'ちょうど'; }
+function feedFrom() { return S ? S.feedSessionStart || (S.lastFeed && S.lastFeed.t) || 0 : 0; }
+/* 予定の時刻から何分前・過ぎかを、1分きざみで選ぶ（アラームと通知で共通） */
+function pickOff(o) {
+  var after = o.value > 0, h = Math.floor(Math.abs(o.value) / 60), m = Math.abs(o.value) % 60;
+  var val = function () { return (after ? 1 : -1) * (h * 60 + m) || 0; };
+  var show = function () { var v = val(), f = S && S.lastFeed ? nextFeedMs() : 0; $('poV').textContent = offTxt(v) + (f ? '（次は ' + hm(f + v * 60000) + '）' : ''); };
+  openSheet('<div class="ph"><h3>' + o.title + '</h3><button class="x" id="poBack">戻る</button></div><div class="label">次の授乳の時刻から</div><div class="segc" id="poS"><button data-a="0">前</button><button data-a="1">過ぎ</button></div>' +
+    '<div class="wheels"><div class="band"></div><div class="wheel" id="poH"></div><div class="wheel" id="poM"></div></div><div id="poV" role="status" style="text-align:center;font-weight:700;font-size:17px;margin-top:8px"></div><div class="acts"><button class="btn pri" id="poOk">決定</button></div>');
+  var seg = function () { Array.prototype.forEach.call($('poS').children, function (b) { b.classList.toggle('on', (b.dataset.a === '1') === after); }); show(); };
+  makeWheel($('poH'), range(0, 3, 1, function (x) { return x + '<small>時間</small>'; }), h, function (x) { h = x; show(); });
+  makeWheel($('poM'), range(0, 59, 1, function (x) { return x + '<small>分</small>'; }), m, function (x) { m = x; show(); });
+  $('poS').onclick = function (ev) { var x = ev.target.closest('[data-a]'); if (x) { after = x.dataset.a === '1'; seg(); } };
+  seg();
+  $('poBack').onclick = o.onBack;
+  $('poOk').onclick = function () { o.onOk(val()); };
+}
 /* アラームごとの音量（%）。古い設定（大きい音の印）は、大きい音なら300%、ふつうならふつうの音量 */
 function alVol(al) { return al.vol != null ? Number(al.vol) : (al.loud ? 300 : SND.vol); }
 function addAlarm() {
   var A = alarms();
   if (A.length >= ALARM_MAX) { toast('アラームは' + ALARM_MAX + '個までです'); return; }
-  A.push({ id: 'a' + Date.now(), on: true, min: 0, vol: SND.vol });
-  saveAlarms(A); openAlarmSettings();
-  var el = document.querySelector('#alList [data-ai="' + (A.length - 1) + '"]');
-  if (el) el.scrollIntoView({ block: 'center' });
+  pickOff({ title: 'アラームを足す', value: -5, onBack: openAlarmSettings, onOk: function (v) {
+    var A2 = alarms(); A2.push({ id: 'a' + Date.now(), on: true, min: v, vol: SND.vol }); saveAlarms(A2); openAlarmSettings();
+    var el = document.querySelector('#alList [data-ai="' + (A2.length - 1) + '"]'); if (el) el.scrollIntoView({ block: 'center' });
+  } });
 }
 function drawAlarms() {
   var A = alarms(), order = A.map(function (a, i) { return i; }).sort(function (x, y) { return A[x].min - A[y].min; });
@@ -1915,15 +1928,8 @@ function drawAlarms() {
     x.parentNode.querySelector('.alvV').textContent = x.value + '%';
   };
 }
-/* 鳴らす時刻を選ぶ（次回授乳の時刻から何分前・後） */
 function pickOffset(i) {
-  var A = alarms(), al = A[i], idx = 0, val = al.min;
-  ALARM_CH.forEach(function (m, k) { if (Math.abs(m - al.min) < Math.abs(ALARM_CH[idx] - al.min)) idx = k; });
-  var items = ALARM_CH.map(function (m) { return { v: m, label: m < 0 ? (-m) + '分前' : m === 0 ? 'ちょうど' : overTxt(m) + '後' }; });
-  openSheet('<div class="ph"><h3>鳴らす時刻</h3><button class="x" data-close>閉じる</button></div><div class="label">次回授乳の時刻から</div><div class="wheels"><div class="band"></div><div class="wheel" id="offW" style="width:200px"></div></div><div class="acts"><button class="btn" id="offBack">戻る</button><button class="btn pri" id="offOk">決定</button></div>');
-  makeWheel($('offW'), items, idx, function (v) { val = v; });
-  $('offBack').onclick = openAlarmSettings;
-  $('offOk').onclick = function () { var A2 = alarms(); if (A2[i]) { A2[i].min = val; saveAlarms(A2); } openAlarmSettings(); };
+  pickOff({ title: '鳴らす時刻', value: alarms()[i].min, onBack: openAlarmSettings, onOk: function (v) { var A2 = alarms(); if (A2[i]) { A2[i].min = v; saveAlarms(A2); } openAlarmSettings(); } });
 }
 function openAlarmSettings() {
   var kinds = [['voice', '声'], ['chime', 'チャイム'], ['bell', 'ベル'], ['pip', 'ピピッ']];
@@ -1946,9 +1952,8 @@ function openAlarmSettings() {
   drawAlarms();
 }
 /* 閉じていても届く通知（この端末だけ）。送るのは Cloudflare の pon-api。2026-12-26 */
-var PUSH_AT = [[-30, '30分前'], [-10, '10分前'], [-5, '5分前'], [0, 'ちょうど'], [10, '10分過ぎ']];
 function pushOffs() { var v = ls('pon.push'); return v ? v.split(',').map(Number) : []; }
-function pushLbl(a) { return !a.length ? 'オフ' : a.length > 1 ? a.length + 'つ オン' : PUSH_AT.filter(function (x) { return a.indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }).join('・'); }
+function pushLbl(a) { return !a.length ? 'オフ' : a.length > 1 ? a.length + 'つ オン' : offTxt(a[0]); }
 function pushOk() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
 function pushReg() { return navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }); }
 function pushCall(op, sub, offs) { var j = sub ? sub.toJSON() : { keys: {} }; return new Promise(function (ok, ng) { cfPost('/push', { op: op, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, offs: offs }, function (r) { if (r) ok(r); else ng(new Error('通信できませんでした')); }); }); }
@@ -1965,33 +1970,66 @@ function pushOn(offs) {
 function pushStop() {
   return pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return s && pushCall('unsub', s).then(function () { return s.unsubscribe(); }); }).then(function () { ls('pon.push', ''); });
 }
+/* 通知の一覧 [{on, min}]。オフの行も残す。前の版（オンの分だけを pon.push に保存）からは引き継ぐ */
+var PUSHL = null, pushBusy = false;
+function pushList() {
+  if (!PUSHL) { try { PUSHL = JSON.parse(ls('pon.push.at') || 'null'); } catch (e) {} if (!Array.isArray(PUSHL)) PUSHL = pushOffs().map(function (m) { return { on: true, min: m }; }); }
+  return PUSHL;
+}
+function pushMsg(t) { if ($('pMsg')) $('pMsg').textContent = t; }
+function pushAct(l) { return l.filter(function (x) { return x.on; }).map(function (x) { return x.min; }); }
+function pushSet(l) {
+  PUSHL = l.slice().sort(function (a, b) { return a.min - b.min; }); drawPush();
+  /* iPhoneは、押した直後に許可を聞かないと出ない */
+  Promise.resolve(pushAct(l).length ? Notification.requestPermission() : 'granted').then(function (p) { if (p !== 'granted') throw new Error('通知が許可されていません'); pushSave(); }).catch(pushBad);
+}
+/* 続けて押しても、最後の形が必ず残るように1つずつ送る */
+function pushSave() {
+  if (pushBusy) return; pushBusy = true; var l = pushList(), a = pushAct(l); pushMsg('設定しています…');
+  (a.length ? pushOn(a) : pushStop()).then(function () { pushBusy = false; ls('pon.push.at', JSON.stringify(l)); if (PUSHL !== l) { pushSave(); return; } drawPush(); pushMsg(a.length ? '設定しました' : 'いまは鳴りません'); }).catch(pushBad);
+}
+function pushBad(e) {
+  pushBusy = false; PUSHL = null; if (!$('pAt')) { toast('通知を設定できませんでした'); return; }
+  if (Notification.permission === 'denied') openPush(); else { drawPush(); pushMsg('設定できませんでした（' + (e && e.message || e) + '）'); }
+}
+function drawPush() {
+  if (!$('pAt')) return; var l = pushList(), f = S && S.lastFeed ? nextFeedMs() : 0;
+  $('pAt').innerHTML = l.map(function (x, i) {
+    return '<div class="alrow' + (x.on ? '' : ' off') + '"><div class="alr1"><button class="alon' + (x.on ? ' on' : '') + '" data-i="' + i + '" data-a="on" aria-pressed="' + !!x.on + '">' + (x.on ? 'オン' : 'オフ') + '</button>' +
+      '<button class="alw" data-i="' + i + '" data-a="time"><span class="alt">' + offTxt(x.min) + '<span class="alc">　›</span></span>' + (f ? '<span class="aln">次は ' + hm(f + x.min * 60000) + '</span>' : '') + '</button>' +
+      '<button class="alx" data-i="' + i + '" data-a="del" aria-label="' + offTxt(x.min) + 'を消す">×</button></div></div>';
+  }).join('') || '<div class="note2">通知はまだありません。上の「通知を足す」で入れます</div>';
+  $('pTest').hidden = !pushOffs().length;
+}
+function pickPush(i) {
+  var l = pushList(), old = l[i];
+  if (!old && l.length >= ALARM_MAX) { toast('通知は' + ALARM_MAX + '個までです'); return; }
+  pickOff({ title: old ? '知らせる時刻' : '通知を足す', value: old ? old.min : -5, onBack: openPush, onOk: function (v) {
+    var l = pushList();
+    if (l.some(function (x) { return x !== old && x.min === v; })) { toast(offTxt(v) + 'は、もう入っています'); return; }
+    openPush(); pushSet(l.filter(function (x) { return x !== old; }).concat({ on: true, min: v }));
+  } });
+}
 function openPush() {
-  var want = pushOffs(), busy = false, can = pushOk(), no = can && Notification.permission === 'denied';
+  var can = pushOk(), no = can && Notification.permission === 'denied';
   openSheet('<div class="ph"><h3>閉じていても届く通知</h3><button class="x" id="pBack">戻る</button></div><div class="note2" style="margin:4px 0 12px">PONログを閉じていても、次の授乳の時刻にこの端末へ知らせます。授乳を記録すると、次の時刻に自動で変わります。</div>' +
     (!can ? '<div class="note2">この開き方では使えません。iPhone・iPadは、ホーム画面に追加した「PONログ」から開いてください。</div>' :
       no ? '<div class="note2">この端末で、PONログの通知が止められています。iPhoneの「設定」→「通知」→「PONログ」で許可してください。</div>' :
-      '<div class="label">いつ知らせる？（いくつでも選べます）</div><div class="pushAt" id="pAt">' + PUSH_AT.map(function (x) { return '<button data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><div class="note2" id="pMsg" style="min-height:20px;margin-top:10px" role="status"></div>') +
+      '<div class="acts" style="margin:10px 0 4px"><button class="btn pri" id="pAdd">＋ 通知を足す</button></div><div id="pAt"></div><div class="note2" id="pMsg" style="min-height:20px;margin-top:10px" role="status"></div>') +
     '<div class="acts">' + (can && !no ? '<button class="btn" id="pTest">試しに送る</button>' : '') + '<button class="btn pri" data-close>閉じる</button></div>');
   $('pBack').onclick = openSettings;
   if (!can || no) return;
-  var box = $('pAt'), msg = function (t) { if (box.isConnected) $('pMsg').textContent = t; };
-  var draw = function () { Array.prototype.forEach.call(box.children, function (b) { var on = want.indexOf(Number(b.dataset.v)) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); if (box.isConnected) $('pTest').hidden = !want.length; };
-  var bad = function (e) { busy = false; want = pushOffs(); if (!box.isConnected) return; if (Notification.permission === 'denied') openPush(); else { draw(); msg('設定できませんでした（' + (e && e.message || e) + '）'); } };
-  /* 続けて押しても、最後に選んだ形が必ず残るように1つずつ送る */
-  var save = function () {
-    if (busy) return; busy = true; var a = want.slice(); msg('設定しています…');
-    (a.length ? pushOn(a) : pushStop()).then(function () { busy = false; if (a.join() !== want.join()) save(); else msg(a.length ? PUSH_AT.filter(function (x) { return a.indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }).join('・') + 'に知らせます' : 'オフにしました'); }).catch(bad);
-  };
-  draw(); if (!want.length) msg('いまはオフです');
-  box.onclick = function (ev) {
-    var x = ev.target.closest('[data-v]'); if (!x) return; var v = Number(x.dataset.v);
-    want = want.indexOf(v) >= 0 ? want.filter(function (o) { return o !== v; }) : want.concat(v).sort(function (p, q) { return p - q; }); draw();
-    /* iPhoneは、押した直後に許可を聞かないと出ない */
-    Promise.resolve(Notification.requestPermission()).then(function (p) { if (p !== 'granted') throw new Error('通知が許可されていません'); save(); }).catch(bad);
+  drawPush();
+  $('pAdd').onclick = function () { pickPush(-1); };
+  $('pAt').onclick = function (ev) {
+    var b = ev.target.closest('[data-a]'); if (!b) return; var i = Number(b.dataset.i), l = pushList();
+    if (b.dataset.a === 'time') pickPush(i);
+    else if (b.dataset.a === 'del') pushSet(l.filter(function (x, k) { return k !== i; }));
+    else pushSet(l.map(function (x, k) { return k === i ? { on: !x.on, min: x.min } : x; }));
   };
   $('pTest').onclick = function () {
-    msg('送っています…');
-    pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return pushCall('test', s); }).then(function (r) { msg(r.status < 300 ? '送りました。数秒で届きます' : '届けられませんでした（' + r.status + '）。全部オフにして、もう一度選んでください'); }).catch(bad);
+    pushMsg('送っています…');
+    pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return pushCall('test', s); }).then(function (r) { pushMsg(r.status < 300 ? '送りました。数秒で届きます' : '届けられませんでした（' + r.status + '）。全部オフにして、もう一度オンにしてください'); }).catch(function (e) { pushMsg('送れませんでした（' + (e && e.message || e) + '）'); });
   };
 }
 function openSettings() {
