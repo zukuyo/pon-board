@@ -621,6 +621,37 @@
     #adType .dot { margin-right: 4px !important; }
     .bigpick.three button { font-size: 20px; padding-left: 2px; padding-right: 2px; white-space: nowrap; }
   }
+  /* スマホ（縦）：記録ボタンを下に固定し、開いてすぐ親指で押せるように。2026-12-26 B案 */
+  @media (max-width: 700px) and (min-height: 560px) {
+    body { --tb: calc(64px + env(safe-area-inset-bottom)); padding-bottom: calc(var(--tb) + 190px); }
+    .wrap.v2 { display: flex; flex-direction: column; }
+    .v2 .colL, .v2 .colR { display: contents; }
+    .v2 .colL { --clk: 44px; }
+    .v2 .colL > *, .v2 .colR > * { order: 9; }
+    .v2 .top { order: 1; margin: 0 4px -2px; }
+    .v2 .hero { order: 2; }
+    .v2 .memo:not(.empty) { order: 3; }
+    .v2 .vsw { order: 4; margin: 0; }
+    .v2 .tl { order: 5; }
+    .v2 .memo.empty { order: 6; }
+    .v2 .chips2 { order: 7; }
+    .v2 .stats { order: 8; }
+    .v2 .secLbl { display: none; }
+    .v2 .tl.vclock .dials { --memoH: 0px; height: clamp(150px, calc(100dvh - 516px - var(--memoH) - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 74vw); }
+    .v2:has(.memo:not(.empty)) .tl.vclock .dials { --memoH: 54px; }
+    .v2::after { content: ''; position: fixed; left: 0; right: 0; bottom: var(--tb); height: 176px; background: var(--sheet); border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; box-shadow: 0 -6px 20px rgba(20,24,40,.08); z-index: 10; }
+    .v2 .r1, .v2 .r2 { position: fixed; left: 12px; right: 12px; z-index: 11; }
+    .v2 .r1 { bottom: calc(var(--tb) + 74px); grid-template-columns: 2fr 1fr; gap: 8px; height: 92px; }
+    .v2 .r1 .rec { height: 92px; box-shadow: none; }
+    .v2 .r2 { bottom: calc(var(--tb) + 14px); height: 52px; }
+    .v2 .r2 .rec { align-items: center; box-shadow: none; }
+    .v2 .r2 .rSub { display: none; }
+    .v2 .side.sug { display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .v2 .side em { position: static; font-size: 10.5px; }
+    .v2 .rec.live .rt { font-size: 14px; }
+    .v2 .side.sm { font-size: 16px; }
+    .toast:not(.rec) { bottom: calc(var(--tb) + 186px); width: max-content; max-width: calc(100vw - 32px); }
+  }
 </style>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
